@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import hashlib
 import os
+import re
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
@@ -289,6 +290,7 @@ def _display_table(
     columns: list[str],
     labels: dict[str, str],
     rate_columns: set[str] | None = None,
+    height: int | None = None,
 ) -> None:
     available = [column for column in columns if column in table]
     if not available:
@@ -298,9 +300,10 @@ def _display_table(
     for column in rate_columns or set():
         if column in view:
             view[column] = pd.to_numeric(view[column], errors="coerce").map(_format_rate)
-    st.dataframe(
-        view.rename(columns=labels), hide_index=True, width="stretch",
-    )
+    if height is None:
+        st.dataframe(view.rename(columns=labels), hide_index=True, width="stretch")
+    else:
+        st.dataframe(view.rename(columns=labels), hide_index=True, width="stretch", height=height)
 
 
 def _story(what_happened: str, why_it_matters: str, what_to_review: str) -> None:
@@ -358,8 +361,10 @@ def engagement_trend_figure(daily: pd.DataFrame, mode: str = "Both") -> go.Figur
             )
     figure.update_layout(
         title="Engagement over time" if mode == "Both" else f"{mode} over time",
-        height=310, hovermode="x unified", yaxis_title="Count", xaxis_title="Date",
-        legend=dict(orientation="h", y=1.12, x=0), margin=dict(l=10, r=10, t=65, b=10),
+        height=245, hovermode="x unified", yaxis_title="Count", xaxis_title="Date",
+        title_y=.97, title_yanchor="top",
+        legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0),
+        margin=dict(l=10, r=10, t=95, b=38),
     )
     figure.update_yaxes(gridcolor="#E9EEEE", rangemode="tozero")
     return figure
@@ -383,17 +388,17 @@ def _grouped_item(title: object, metadata: object, *, reasons=(), note: str = ""
 
 
 def _summary_item(label: str, value: object, *, note: str = "") -> None:
-    st.markdown(
+    st.html(
         '<div class="summary-insight">'
         f'<div class="summary-value">{html.escape(str(value))}</div>'
         f'<div class="summary-descriptor">{html.escape(label)}</div>'
         + (f'<div class="summary-note">{html.escape(note)}</div>' if note else "")
-        + '</div>', unsafe_allow_html=True,
+        + '</div>',
     )
 
 
 def _summary_heading(title: str) -> None:
-    st.markdown(f'<h4 class="summary-heading">{html.escape(title)}</h4>', unsafe_allow_html=True)
+    st.html(f'<h4 class="summary-heading">{html.escape(title)}</h4>')
 
 
 def _metric_status(text: str = "Illustrative data · pending technical validation") -> None:
@@ -422,9 +427,8 @@ def _plotly_chart(figure: go.Figure) -> None:
 
 def _chart_heading(title: str, subtitle: str = "") -> None:
     """Keep a chart title and its explanation visually attached."""
-    st.markdown(f'<h4 class="chart-title">{html.escape(title)}</h4>', unsafe_allow_html=True)
-    if subtitle:
-        st.markdown(f'<div class="chart-subtitle">{html.escape(subtitle)}</div>', unsafe_allow_html=True)
+    explanation = f'<div class="chart-subtitle">{html.escape(subtitle)}</div>' if subtitle else ""
+    st.html(f'<div class="chart-heading"><h4 class="chart-title">{html.escape(title)}</h4>{explanation}</div>')
 
 
 def _chart_caption(text: str) -> None:
@@ -491,7 +495,37 @@ def _render_audience_mix(mix: pd.DataFrame) -> None:
 def _section_intro(title: str, description: str = "") -> None:
     st.markdown(f"### {title}")
     if description:
-        st.markdown(f'<div class="section-description">{html.escape(description)}</div>', unsafe_allow_html=True)
+        st.html(f'<div class="section-description">{html.escape(description)}</div>')
+
+
+def _toggle_report_detail(detail: tuple[str, str]) -> None:
+    current = st.session_state.get("main_report_detail")
+    st.session_state["main_report_detail"] = None if current == detail else detail
+
+
+def _set_report_detail(detail: tuple[str, str] | None) -> None:
+    st.session_state["main_report_detail"] = detail
+
+
+@contextmanager
+def report_detail(label: str, *, identity: str = "", height: int = 220):
+    """Show detail in a fixed overlay above its trigger without extending the report."""
+    detail = (label, identity)
+    button_key = hashlib.sha256(repr(detail).encode()).hexdigest()[:16]
+    is_open = st.session_state.get("main_report_detail") == detail
+    with st.container(key=f"report_detail_group_{button_key}"):
+        st.button(
+            f"Close {label}" if is_open else label,
+            key=f"report_detail_open_{button_key}", width="stretch",
+            on_click=_toggle_report_detail, args=(detail,),
+        )
+        if is_open:
+            with st.container(
+                height=height, border=True, key=f"report_detail_panel_{button_key}",
+            ):
+                yield True
+        else:
+            yield False
 
 
 def render_metric_traceability(page: str) -> None:
@@ -499,12 +533,13 @@ def render_metric_traceability(page: str) -> None:
     mapping = metric_traceability(page)
     if mapping.empty:
         return
-    with st.expander("Metric traceability", expanded=False):
-        st.caption(
-            "Stable prototype mapping aligned to the available reviewed metrics crosswalk. "
-            "Shown and Partial use bundled synthetic data; Proposed and Requires Validation are not production claims."
-        )
-        st.dataframe(mapping, hide_index=True, width="stretch")
+    with report_detail("Metric traceability") as opened:
+        if opened:
+            st.caption(
+                "Stable prototype mapping aligned to the available reviewed metrics crosswalk. "
+                "Shown and Partial use bundled synthetic data; Proposed and Requires Validation are not production claims."
+            )
+            st.dataframe(mapping, hide_index=True, width="stretch", height=190)
 
 
 def _available_date_bounds(tables: dict[str, pd.DataFrame]) -> tuple[date, date] | None:
@@ -527,6 +562,7 @@ def _available_date_bounds(tables: dict[str, pd.DataFrame]) -> tuple[date, date]
 
 
 def _reset_global_filters() -> None:
+    st.session_state["main_report_detail"] = None
     # Assign widget defaults explicitly. Removing a segmented-control key in a
     # callback can let the browser resubmit its previous selection on the next
     # interaction, leaving the visible control and calculated grain out of sync.
@@ -555,7 +591,7 @@ def render_report_header(
     )
     if "global_period" not in st.session_state:
         st.session_state["global_period"] = "Last 90 available days"
-    if "global_granularity" not in st.session_state:
+    if st.session_state.get("global_granularity") not in {"Day", "Week", "Month"}:
         st.session_state["global_granularity"] = "Week"
     with st.container(key="global_filter_toolbar"):
         period_col, date_col, grain_col, reset_col = st.columns(
@@ -571,18 +607,19 @@ def render_report_header(
             )
         with grain_col:
             st.markdown('<div class="filter-label">Time granularity</div>', unsafe_allow_html=True)
-            granularity = st.segmented_control(
+            selected_granularity = st.segmented_control(
                 "Time granularity", ["Day", "Week", "Month"],
                 key="global_granularity",
                 label_visibility="collapsed",
             )
+            granularity = selected_granularity or "Week"
         with reset_col:
             st.markdown(
                 '<div class="filter-label filter-label-spacer" aria-hidden="true">Action</div>',
                 unsafe_allow_html=True,
             )
             st.button(
-                "Reset", key="reset_global_filters", width="stretch",
+                "Clear All Filters", key="reset_global_filters", width="stretch",
                 on_click=_reset_global_filters,
             )
 
@@ -615,7 +652,7 @@ def render_report_header(
                     unsafe_allow_html=True,
                 )
     if len(environments) > 1:
-        with st.expander("Advanced filters", expanded=False):
+        with st.popover("Advanced filters"):
             environment = st.selectbox(
                 "Environment", ["All", *environments], key="global_environment",
             )
@@ -629,10 +666,12 @@ def render_report_header(
 
 
 def _set_active_page(page: str) -> None:
+    _set_report_detail(None)
     st.session_state["active_report_page"] = page
 
 
 def _set_active_section(section: str) -> None:
+    _set_report_detail(None)
     st.session_state["active_dashboard_section"] = section
     st.query_params["section"] = "beta" if section == "Beta Testing" else "main"
 
@@ -668,7 +707,7 @@ def render_sidebar_navigation() -> tuple[str, str]:
                     on_click=_set_active_page, args=(page,),
                 )
         else:
-            st.caption("Three-page synthetic analytics visual proposal")
+            st.caption("Two-page synthetic analytics visual proposal")
         st.divider()
         st.caption("Synthetic prototype · No production data")
     page = st.session_state["active_report_page"]
@@ -722,8 +761,9 @@ def render_portal_usage_section(
                             mode="lines+markers", line=dict(width=2.5, color=color), marker=dict(size=6),
                         )
                 figure.update_layout(
-                    height=270, hovermode="x unified", xaxis_title=granularity, yaxis_title="Count",
-                    legend=dict(orientation="h", y=1.12, x=0), margin=dict(l=5, r=10, t=40, b=5),
+                    height=155, hovermode="x unified", xaxis_title=granularity, yaxis_title="Count",
+                    legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0),
+                    margin=dict(l=5, r=10, t=42, b=30),
                 )
                 figure.update_yaxes(gridcolor="#E9EEEE", rangemode="tozero")
                 _plotly_chart(figure)
@@ -765,7 +805,7 @@ def render_portal_usage_section(
                 figure.update_traces(texttemplate="%{text:.0f}", textposition="outside", cliponaxis=False)
                 figure.update_xaxes(tickmode="array", tickvals=list(range(24)), ticktext=[f"{h:02d}" for h in range(24)])
                 figure.update_yaxes(gridcolor="#E9EEEE", rangemode="tozero")
-                figure.update_layout(height=300, margin=dict(l=5, r=10, t=20, b=5))
+                figure.update_layout(height=155, margin=dict(l=5, r=10, t=20, b=28))
             else:
                 recorded_values = heatmap.stack()
                 maximum = float(recorded_values.max()) if not recorded_values.empty else 0
@@ -773,7 +813,7 @@ def render_portal_usage_section(
                     z=heatmap.values, x=list(range(24)), y=heatmap.index.tolist(),
                     zmin=0, zmax=max(maximum, 1),
                     colorscale=[[0, "#F1F3F4"], [.01, "#DCEDEE"], [.4, "#79AFB2"], [1, "#0D666B"]],
-                    colorbar=dict(title="Page views", thickness=12, len=.82),
+                    colorbar=dict(title="Page views", thickness=12, len=1, nticks=3),
                     customdata=heatmap.values,
                     hovertemplate="%{y}, %{x}:00 SGT<br>%{customdata:.0f} page views<extra></extra>",
                     xgap=1, ygap=1,
@@ -795,11 +835,12 @@ def render_portal_usage_section(
                                 showarrow=False, font=dict(size=10, color="white" if value >= maximum * .5 else "#234247"),
                             ))
                 figure.update_layout(
-                    height=300, annotations=annotations,
+                    height=180, annotations=annotations,
                     xaxis=dict(title="Hour of day (SGT)", tickmode="array", tickvals=list(range(24)),
                                ticktext=[f"{h:02d}" for h in range(24)], tickfont=dict(size=10)),
-                    yaxis=dict(title="", autorange="reversed"),
-                    margin=dict(l=5, r=10, t=20, b=5),
+                    yaxis=dict(title="", autorange="reversed", tickmode="array",
+                               tickvals=heatmap.index.tolist()),
+                    margin=dict(l=5, r=10, t=5, b=32),
                     shapes=[dict(type="line", x0=x, x1=x, y0=-.5, y1=6.5, line=dict(color="#AAB6B8", width=1.2)) for x in [5.5, 11.5, 17.5]],
                 )
             _plotly_chart(figure)
@@ -844,7 +885,7 @@ def render_portal_usage_section(
     with action_col:
         with _chart_card(
             "CTA and journey actions", "Tracked action events in the current selection.",
-            key="portal_actions",
+            key="portal_action_events",
         ):
             action_labels = {
                 "child_card_select": "Select child profile",
@@ -867,7 +908,8 @@ def render_portal_usage_section(
                 )
                 figure.update_traces(textposition="outside", cliponaxis=False)
                 figure.update_xaxes(range=[0, max(actions["clicks"].max() * 1.2, 1)], gridcolor="#E9EEEE")
-                figure.update_layout(height=275, margin=dict(l=5, r=35, t=10, b=5))
+                figure.update_yaxes(tickmode="array", tickvals=actions["action"].tolist(), tickfont=dict(size=10))
+                figure.update_layout(height=125, margin=dict(l=5, r=35, t=5, b=24))
                 _plotly_chart(figure)
                 _chart_caption("Actions use explicit synthetic event names; they are not inferred from page views.")
             else:
@@ -889,17 +931,18 @@ def render_portal_usage_section(
                     labels={"clicks": "Clicks", "pillar": ""}, color_discrete_sequence=["#4F7FA3"],
                 )
                 figure.update_traces(textposition="outside", cliponaxis=False)
-                figure.update_layout(height=275, margin=dict(l=5, r=35, t=10, b=5))
+                figure.update_layout(height=125, margin=dict(l=5, r=35, t=5, b=24))
                 figure.update_xaxes(gridcolor="#E9EEEE", rangemode="tozero")
                 _plotly_chart(figure)
             else:
                 _show_missing("Resource-pillar data could not be loaded.")
 
-    with st.expander("Metrics awaiting source validation", expanded=False):
-        st.dataframe(pd.DataFrame([
-            {"Metric": "Usage by access channel", "Status": "Requires Validation", "Reason": "No verified access-channel field is present; device category is not used as a substitute."},
-            {"Metric": "Scroll depth", "Status": "Requires Validation", "Reason": "No eligible scroll event or threshold is present in the bundled synthetic export."},
-        ]), hide_index=True, width="stretch")
+    with report_detail("Metrics awaiting source validation") as opened:
+        if opened:
+            st.dataframe(pd.DataFrame([
+                {"Metric": "Usage by access channel", "Status": "Requires Validation", "Reason": "No verified access-channel field is present; device category is not used as a substitute."},
+                {"Metric": "Scroll depth", "Status": "Requires Validation", "Reason": "No eligible scroll event or threshold is present in the bundled synthetic export."},
+            ]), hide_index=True, width="stretch")
 
 
 def render_engagement_page(
@@ -999,7 +1042,7 @@ def render_engagement_page(
             "Entered sessions and started conversations by access route.",
             key="entry_performance",
         ):
-            with st.expander("Entry-point filter", expanded=False):
+            with st.popover("Entry-point filter"):
                 selected = st.multiselect("Entry point", _values([entry], "entry_point"), format_func=_human_label, key="engagement_entry_points")
             entry = _filter(entry, entry_points=selected)
             required = {"entry_point", "entry_sessions", "active_chat_sessions", "activation_rate"}
@@ -1013,8 +1056,9 @@ def render_engagement_page(
                                 marker_color=color, text=entry[field], textposition="auto", textangle=0,
                                 customdata=entry["activation_rate"],
                                 hovertemplate="%{y}<br>" + label + ": %{x}<br>Entry-to-conversation conversion: %{customdata:.1%}<extra></extra>")
-                fig.update_layout(height=300, barmode="group", xaxis_title="Sessions",
-                                  legend=dict(orientation="h", y=1.15), margin=dict(l=5,r=10,t=40,b=10))
+                fig.update_layout(height=260, barmode="group", xaxis_title="Sessions",
+                                  legend=dict(orientation="h", y=1.02, yanchor="bottom"),
+                                  margin=dict(l=5, r=10, t=58, b=28))
                 fig.update_xaxes(gridcolor="#E9EEEE")
                 _plotly_chart(fig)
             else:
@@ -1131,8 +1175,8 @@ def render_parent_needs_page(tables: dict[str, pd.DataFrame], filters: dict[str,
                     figure.update_xaxes(tickformat="%d %b", title="Date")
                 figure.update_yaxes(title="Questions", gridcolor="#E9EEEE", rangemode="tozero", dtick=1)
                 figure.update_layout(
-                    height=320, legend=dict(orientation="h", y=1.22), legend_title_text="",
-                    margin=dict(l=5, r=10, t=65, b=10), hovermode="x unified",
+                    height=365, legend=dict(orientation="h", y=1.02, yanchor="bottom"),
+                    legend_title_text="", margin=dict(l=5, r=10, t=105, b=38), hovermode="x unified",
                 )
                 _plotly_chart(figure)
                 _chart_caption(
@@ -1162,18 +1206,20 @@ def render_parent_needs_page(tables: dict[str, pd.DataFrame], filters: dict[str,
                     _chart_caption(f"Comparison uses the last two recorded {granularity.lower()} periods; these are descriptive counts, not a significance test.")
     matrix = tables["feedback_reason_matrix"]
     if not matrix.empty:
-        with st.expander("Illustrative reviewed issues by topic", expanded=False):
-            st.caption(
-                "Synthetic negative-feedback cases by parent-need topic and selected issue type. "
-                "This is a reviewed-case example, not a population failure rate."
-            )
-            _render_feedback_reason_matrix(matrix)
+        with report_detail("Illustrative reviewed issues by topic") as opened:
+            if opened:
+                st.caption(
+                    "Synthetic negative-feedback cases by parent-need topic and selected issue type. "
+                    "This is a reviewed-case example, not a population failure rate."
+                )
+                _render_feedback_reason_matrix(matrix)
     features = _filter(tables["feature_interest_summary"], environment=environment)
     if not features.empty and {"related_feature","query_count"}.issubset(features):
-        with st.expander("Additional analysis", expanded=False):
-            st.markdown("#### Related Parent Portal feature interest")
-            st.caption("Small feature counts are exploratory and do not establish importance.")
-            _display_table(features, ["related_feature","query_count"], {"related_feature":"Related feature","query_count":"Questions"})
+        with report_detail("Additional analysis") as opened:
+            if opened:
+                st.markdown("#### Related Parent Portal feature interest")
+                st.caption("Small feature counts are exploratory and do not establish importance.")
+                _display_table(features, ["related_feature","query_count"], {"related_feature":"Related feature","query_count":"Questions"})
 
 
 def render_repeated_questions_page(
@@ -1215,17 +1261,18 @@ def render_repeated_questions_page(
                     row["representative_question"],
                     f"{row.get('primary_topic', 'Unclassified')} · {int(row['number_of_similar_questions'])} similar questions",
                 )
-    with st.expander("View all clusters and example phrasings", expanded=False):
-        _display_table(repeated, ["representative_question", "primary_topic", "number_of_similar_questions"], {
-            "representative_question": "Representative question", "primary_topic": "Question Category",
-            "number_of_similar_questions": "Similar questions",
-        })
-        example_columns = [column for column in repeated if column.startswith("example_question_")]
-        if example_columns:
-            st.markdown("#### Example phrasings")
-            for _, row in repeated.head(8).iterrows():
-                phrases = dict.fromkeys(str(row[column]) for column in example_columns if pd.notna(row[column]))
-                _grouped_item(row["representative_question"], "\n".join(phrases))
+    with report_detail("View all clusters and example phrasings") as opened:
+        if opened:
+            _display_table(repeated, ["representative_question", "primary_topic", "number_of_similar_questions"], {
+                "representative_question": "Representative question", "primary_topic": "Question Category",
+                "number_of_similar_questions": "Similar questions",
+            }, height=140)
+            example_columns = [column for column in repeated if column.startswith("example_question_")]
+            if example_columns:
+                st.markdown("#### Example phrasings")
+                for _, row in repeated.head(8).iterrows():
+                    phrases = dict.fromkeys(str(row[column]) for column in example_columns if pd.notna(row[column]))
+                    _grouped_item(row["representative_question"], "\n".join(phrases))
 
 
 def _feature_interest_is_sufficient(features: pd.DataFrame) -> bool:
@@ -1243,7 +1290,7 @@ def _quality_filters(priority: pd.DataFrame) -> dict:
     environments = _values([priority], "beta_or_production")
     if len(environments) <= 1:
         return {"environment": environments[0] if environments else "All"}
-    with st.expander("Filter environment", expanded=False):
+    with st.popover("Filter environment"):
         environment = st.selectbox(
             "Environment", ["All", *environments], key="quality_environment",
         )
@@ -1648,7 +1695,7 @@ def _case_navigation_label(row: pd.Series) -> str:
     return f"{topic} · {reason_text} — “{question}”"
 
 
-def _render_full_feedback_case(row: pd.Series) -> None:
+def _render_full_feedback_case(row: pd.Series, case_key: str) -> None:
     with st.container(border=True):
         question = str(row.get("user_query", "Question text is not available."))
         _grouped_item(
@@ -1657,38 +1704,38 @@ def _render_full_feedback_case(row: pd.Series) -> None:
             reasons=row.get("_feedback_reasons", ()),
             note="Has written feedback" if str(row.get("feedback_comment", "")).strip() and pd.notna(row.get("feedback_comment")) else "No written comment",
         )
-        with st.expander("View full case", expanded=False):
-            st.markdown("#### Parent asked")
-            st.write(f'“{row.get("user_query", "Question text is not available.")}”')
-            st.markdown("#### Sprout answered")
-            if "SYNTHETIC" in str(row.get("data_notice", "")).upper() or "SYNTHETIC" in str(row.get("ai_response", "")).upper():
-                st.caption("SYNTHETIC RESPONSE — DEMONSTRATION ONLY")
-            with st.expander("Show full response", expanded=True):
+        with report_detail("View full case", identity=case_key) as opened:
+            if opened:
+                st.markdown("#### Parent asked")
+                st.write(f'“{row.get("user_query", "Question text is not available.")}”')
+                st.markdown("#### Sprout answered")
+                if "SYNTHETIC" in str(row.get("data_notice", "")).upper() or "SYNTHETIC" in str(row.get("ai_response", "")).upper():
+                    st.caption("SYNTHETIC RESPONSE — DEMONSTRATION ONLY")
                 response = row.get("ai_response")
                 if pd.notna(response) and str(response).strip():
                     st.write(response)
                 else:
                     st.info("The full response is unavailable in this source.")
-            st.markdown("#### Parent feedback")
-            st.markdown("**Parent selected**")
-            reasons = row.get("_feedback_reasons", ())
-            if reasons:
-                chips = "".join(
-                    f'<span class="reason-chip">{html.escape(reason)}</span>' for reason in reasons
-                )
-                st.markdown(chips, unsafe_allow_html=True)
-            else:
-                st.caption("No feedback reason was recorded.")
-            st.markdown("**Tell us more (Optional)**")
-            st.write(f'“{_written_feedback_text(row.get("feedback_comment"))}”')
-            metadata = [
-                ("Timestamp", "timestamp"), ("Journey stage", "user_type"),
-                ("Entry point", "entry_point"), ("Anonymised session", "session_id"),
-                ("Conversation ID", "conversation_id"), ("Response ID", "response_id"),
-                ("Message ID", "message_id"), ("Query ID", "query_id"),
-                ("Feedback ID", "feedback_id"),
-            ]
-            with st.expander("Technical details", expanded=False):
+                st.markdown("#### Parent feedback")
+                st.markdown("**Parent selected**")
+                reasons = row.get("_feedback_reasons", ())
+                if reasons:
+                    chips = "".join(
+                        f'<span class="reason-chip">{html.escape(reason)}</span>' for reason in reasons
+                    )
+                    st.markdown(chips, unsafe_allow_html=True)
+                else:
+                    st.caption("No feedback reason was recorded.")
+                st.markdown("**Tell us more (Optional)**")
+                st.write(f'“{_written_feedback_text(row.get("feedback_comment"))}”')
+                metadata = [
+                    ("Timestamp", "timestamp"), ("Journey stage", "user_type"),
+                    ("Entry point", "entry_point"), ("Anonymised session", "session_id"),
+                    ("Conversation ID", "conversation_id"), ("Response ID", "response_id"),
+                    ("Message ID", "message_id"), ("Query ID", "query_id"),
+                    ("Feedback ID", "feedback_id"),
+                ]
+                st.markdown("#### Technical details")
                 shown = False
                 for label, column in metadata:
                     value = row.get(column)
@@ -1769,7 +1816,7 @@ def _render_feedback_explorer(tables: dict[str, pd.DataFrame], cases: pd.DataFra
                 width="stretch", type="primary" if label == category else "secondary",
                 on_click=_select_feedback_category, args=(label,),
             )
-    with content:
+    with content, st.container(height=590, border=False, key="feedback_case_list"):
         st.markdown(f"#### {reason} → {category or 'All categories'}")
         matching = filter_feedback_submissions(
             cases, reasons=[reason], topics=[category] if category else None,
@@ -1780,11 +1827,12 @@ def _render_feedback_explorer(tables: dict[str, pd.DataFrame], cases: pd.DataFra
         else:
             if len(matching) < FEEDBACK_SMALL_SAMPLE_THRESHOLD:
                 st.caption(f"Based on {len(matching)} matching cases. Small sample — interpret cautiously.")
-            for _, row in matching.iterrows():
-                _render_full_feedback_case(row)
+            for position, (index, row) in enumerate(matching.iterrows()):
+                _render_full_feedback_case(row, f"{index}:{position}")
     if not tables["feedback_reason_matrix"].empty:
-        with st.expander("Advanced matrix view", expanded=False):
-            _render_feedback_reason_matrix(tables["feedback_reason_matrix"])
+        with report_detail("Advanced matrix view") as opened:
+            if opened:
+                _render_feedback_reason_matrix(tables["feedback_reason_matrix"])
 
 
 def render_conversation_signals(tables: dict[str, pd.DataFrame], filters: dict[str, object]) -> None:
@@ -1872,13 +1920,14 @@ def render_conversation_signals(tables: dict[str, pd.DataFrame], filters: dict[s
             color_discrete_sequence=["#167C80"],
         )
         _plotly_chart(figure)
-    with st.expander("Proposed metrics and source validation", expanded=False):
-        st.dataframe(pd.DataFrame([
-            {"Metric": "Quick-reply usage by pillar", "Status": "Partial", "Reason": "Quick-reply input is recorded, but the message events do not carry a verified pillar."},
-            {"Metric": "Language distribution", "Status": "Requires Validation", "Reason": "No validated language field is present in the bundled conversation table."},
-            {"Metric": "Translation request volume", "Status": "Requires Use-case Validation", "Reason": "No translation feature or request type is assumed."},
-            {"Metric": "Chat activity by hour and weekday", "Status": "Requires Validation", "Reason": "The existing heatmap is Parent Portal page views, not Sprout conversation starts."},
-        ]), hide_index=True, width="stretch")
+    with report_detail("Proposed metrics and source validation") as opened:
+        if opened:
+            st.dataframe(pd.DataFrame([
+                {"Metric": "Quick-reply usage by pillar", "Status": "Partial", "Reason": "Quick-reply input is recorded, but the message events do not carry a verified pillar."},
+                {"Metric": "Language distribution", "Status": "Requires Validation", "Reason": "No validated language field is present in the bundled conversation table."},
+                {"Metric": "Translation request volume", "Status": "Requires Use-case Validation", "Reason": "No translation feature or request type is assumed."},
+                {"Metric": "Chat activity by hour and weekday", "Status": "Requires Validation", "Reason": "The existing heatmap is Parent Portal page views, not Sprout conversation starts."},
+            ]), hide_index=True, width="stretch")
     return
 
     trend = conversation_quality_trend(selected, granularity)
@@ -1943,13 +1992,14 @@ def render_conversation_signals(tables: dict[str, pd.DataFrame], filters: dict[s
             color_discrete_sequence=["#167C80"],
         )
         _plotly_chart(figure)
-    with st.expander("Metrics awaiting source validation", expanded=False):
-        st.dataframe(pd.DataFrame([
-            {"Metric": "Language distribution", "Required source": "Validated language field or approved classifier output", "Status": "Pending data validation"},
-            {"Metric": "PII detection categories", "Required source": "Aggregated safety or DLP events; no sensitive text", "Status": "Pending data validation"},
-            {"Metric": "LLM-as-a-Judge outcomes", "Required source": "Separate evaluation pipeline and calibration results", "Status": "Pending technical validation"},
-            {"Metric": "PP application feedback", "Required source": "PP application-feedback service", "Status": "Source not currently ingested"},
-        ]), hide_index=True, width="stretch")
+    with report_detail("Metrics awaiting source validation") as opened:
+        if opened:
+            st.dataframe(pd.DataFrame([
+                {"Metric": "Language distribution", "Required source": "Validated language field or approved classifier output", "Status": "Pending data validation"},
+                {"Metric": "PII detection categories", "Required source": "Aggregated safety or DLP events; no sensitive text", "Status": "Pending data validation"},
+                {"Metric": "LLM-as-a-Judge outcomes", "Required source": "Separate evaluation pipeline and calibration results", "Status": "Pending technical validation"},
+                {"Metric": "PP application feedback", "Required source": "PP application-feedback service", "Status": "Source not currently ingested"},
+            ]), hide_index=True, width="stretch")
 
 
 def render_quality_page(
@@ -2050,7 +2100,7 @@ def render_operations_page(tables: dict[str, pd.DataFrame], filters: dict[str, o
     ]:
         card.metric(label, value, help=help_text)
 
-    latency_col, alerts_col = st.container(key="operations_reliability").columns([7, 3], gap="medium")
+    latency_col, alerts_col = st.container(key="operations_reliability").columns([6, 4], gap="small")
     with latency_col:
         with _chart_card(
             f"Technical response time by {granularity.lower()}",
@@ -2074,8 +2124,9 @@ def render_operations_page(tables: dict[str, pd.DataFrame], filters: dict[str, o
                     mode="lines+markers", line=dict(width=width, color=color), marker=dict(size=4),
                 )
             figure.update_layout(
-                height=270, hovermode="x unified", xaxis_title=granularity, yaxis_title="Seconds",
-                legend=dict(orientation="h", y=1.12, x=0), margin=dict(l=5, r=10, t=40, b=5),
+                height=255, hovermode="x unified", xaxis_title=granularity, yaxis_title="Seconds",
+                legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0),
+                margin=dict(l=5, r=10, t=52, b=32),
             )
             figure.update_yaxes(gridcolor="#E9EEEE", rangemode="tozero")
             _plotly_chart(figure)
@@ -2101,16 +2152,17 @@ def render_operations_page(tables: dict[str, pd.DataFrame], filters: dict[str, o
             _plotly_chart(figure)
             _chart_caption("Illustrative counts; monitoring thresholds, severity rules, and ownership are not yet defined.")
 
-    with st.expander("Supporting reliability metrics", expanded=False):
-        support = st.columns(2)
-        support[0].metric(
-            "Average Technical Response Time", f"{average_ms / 1000:.2f}s",
-            help="Average measured technical request duration. Useful for overall monitoring, but it can hide slower requests. Requires application performance traces.",
-        )
-        support[1].metric(
-            "P50 Response Time", f"{p50_ms / 1000:.2f}s",
-            help="50% of measured technical requests completed within this time. Shows typical technical performance. Requires application performance traces.",
-        )
+    with report_detail("Supporting reliability metrics") as opened:
+        if opened:
+            support = st.columns(2)
+            support[0].metric(
+                "Average Technical Response Time", f"{average_ms / 1000:.2f}s",
+                help="Average measured technical request duration. Useful for overall monitoring, but it can hide slower requests. Requires application performance traces.",
+            )
+            support[1].metric(
+                "P50 Response Time", f"{p50_ms / 1000:.2f}s",
+                help="50% of measured technical requests completed within this time. Shows typical technical performance. Requires application performance traces.",
+            )
 
     _section_intro(
         "AI Evaluation & Human Review",
@@ -2149,10 +2201,11 @@ def render_operations_page(tables: dict[str, pd.DataFrame], filters: dict[str, o
         ]:
             figure.add_bar(x=review["period"], y=review[column], name=label, marker_color=color)
         figure.update_layout(
-            height=265, barmode="group", xaxis_title=granularity, yaxis_title="Conversations",
-            legend=dict(orientation="h", y=1.12, x=0), margin=dict(l=5, r=10, t=40, b=5),
+            height=126, barmode="group", xaxis_title=granularity, yaxis_title="Conversations",
+            legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0),
+            margin=dict(l=5, r=10, t=28, b=32),
         )
-        figure.update_yaxes(gridcolor="#E9EEEE", rangemode="tozero")
+        figure.update_yaxes(gridcolor="#E9EEEE", rangemode="tozero", nticks=4)
         _plotly_chart(figure)
         _chart_caption("The dashboard does not run an evaluator; flags are synthetic review candidates, not confirmed response failures.")
 
@@ -2190,8 +2243,9 @@ def render_operations_page(tables: dict[str, pd.DataFrame], filters: dict[str, o
             ]:
                 figure.add_bar(x=token_trend["period"], y=token_trend[column], name=label, marker_color=color)
             figure.update_layout(
-                height=255, barmode="group", xaxis_title=granularity, yaxis_title="Tokens",
-                legend=dict(orientation="h", y=1.12, x=0), margin=dict(l=5, r=10, t=40, b=5),
+                height=135, barmode="group", xaxis_title=granularity, yaxis_title="Tokens",
+                legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0),
+                margin=dict(l=5, r=10, t=28, b=32),
             )
             figure.update_yaxes(gridcolor="#E9EEEE", rangemode="tozero")
             _plotly_chart(figure)
@@ -2203,17 +2257,18 @@ def render_operations_page(tables: dict[str, pd.DataFrame], filters: dict[str, o
             _summary_item("Illustrative estimate", f"US${total_cost:.2f}")
             _chart_caption("Uses fixed synthetic assumptions—not vendor pricing, validated rates, or HPB billing records.")
 
-    with st.expander("Metric Definitions & Data Requirements", expanded=False):
-        st.dataframe(pd.DataFrame([
-            {"Metric": "System Availability", "Definition": "Share of monitored time the service is available", "Why it matters": "Signals continuity", "Unit": "%", "Required source": "Uptime or synthetic-monitoring records", "Status": "Pending validation"},
-            {"Metric": "API Error Rate", "Definition": "Share of monitored API requests returning an error", "Why it matters": "Signals technical instability", "Unit": "%", "Required source": "API gateway or application logs", "Status": "Pending validation"},
-            {"Metric": "Average / P50 / P95 Response Time", "Definition": "Technical request-duration summaries", "Why it matters": "Shows typical and slower requests", "Unit": "seconds", "Required source": "Application performance traces", "Status": "Not end-to-end user response time"},
-            {"Metric": "Critical / Warning Alerts", "Definition": "Alerts grouped by agreed severity", "Why it matters": "Supports incident prioritisation", "Unit": "alerts", "Required source": "Monitoring and incident platform", "Status": "Pending rules and ownership"},
-            {"Metric": "LLM Judge Flagged Conversations", "Definition": "Automated-evaluator review candidates", "Why it matters": "Focuses further review", "Unit": "conversations", "Required source": "Calibrated evaluation pipeline", "Status": "Not confirmed failures"},
-            {"Metric": "Human Review Coverage", "Definition": "Reviewed conversations divided by an eligible population", "Why it matters": "Shows review reach", "Unit": "%", "Required source": "Sampling policy and review log", "Status": "Denominator not validated"},
-            {"Metric": "Total Token Usage", "Definition": "Combined input and output tokens", "Why it matters": "Indicates model workload", "Unit": "tokens", "Required source": "Model usage records", "Status": "Proposed metric"},
-            {"Metric": "Estimated Processing Cost", "Definition": "Usage multiplied by transparent assumed rates", "Why it matters": "Supports planning", "Unit": "USD", "Required source": "Validated usage and approved rates", "Status": "Not actual expenditure"},
-        ]), hide_index=True, width="stretch")
+    with report_detail("Metric Definitions & Data Requirements") as opened:
+        if opened:
+            st.dataframe(pd.DataFrame([
+                {"Metric": "System Availability", "Definition": "Share of monitored time the service is available", "Why it matters": "Signals continuity", "Unit": "%", "Required source": "Uptime or synthetic-monitoring records", "Status": "Pending validation"},
+                {"Metric": "API Error Rate", "Definition": "Share of monitored API requests returning an error", "Why it matters": "Signals technical instability", "Unit": "%", "Required source": "API gateway or application logs", "Status": "Pending validation"},
+                {"Metric": "Average / P50 / P95 Response Time", "Definition": "Technical request-duration summaries", "Why it matters": "Shows typical and slower requests", "Unit": "seconds", "Required source": "Application performance traces", "Status": "Not end-to-end user response time"},
+                {"Metric": "Critical / Warning Alerts", "Definition": "Alerts grouped by agreed severity", "Why it matters": "Supports incident prioritisation", "Unit": "alerts", "Required source": "Monitoring and incident platform", "Status": "Pending rules and ownership"},
+                {"Metric": "LLM Judge Flagged Conversations", "Definition": "Automated-evaluator review candidates", "Why it matters": "Focuses further review", "Unit": "conversations", "Required source": "Calibrated evaluation pipeline", "Status": "Not confirmed failures"},
+                {"Metric": "Human Review Coverage", "Definition": "Reviewed conversations divided by an eligible population", "Why it matters": "Shows review reach", "Unit": "%", "Required source": "Sampling policy and review log", "Status": "Denominator not validated"},
+                {"Metric": "Total Token Usage", "Definition": "Combined input and output tokens", "Why it matters": "Indicates model workload", "Unit": "tokens", "Required source": "Model usage records", "Status": "Proposed metric"},
+                {"Metric": "Estimated Processing Cost", "Definition": "Usage multiplied by transparent assumed rates", "Why it matters": "Supports planning", "Unit": "USD", "Required source": "Validated usage and approved rates", "Status": "Not actual expenditure"},
+            ]), hide_index=True, width="stretch")
 
 
 def main() -> None:
@@ -2237,19 +2292,65 @@ def main() -> None:
             --color-amber: #B97835;
             --color-critical: #984B4B;
         }
-        .block-container {padding-top: 3rem; padding-bottom: var(--space-page); max-width: 1600px;}
-        section[data-testid="stSidebar"] {min-width: 232px; max-width: 240px;}
-        section[data-testid="stSidebar"] > div {width: 232px;}
-        section[data-testid="stSidebar"] [data-testid="stButton"] button {
-            justify-content: flex-start; min-height: 2.35rem; border-radius: 6px;
+        [data-testid="stAppViewContainer"] {background: #F5F7F9;}
+        [data-testid="stHeader"] {background: rgba(245, 247, 249, .96);}
+        .block-container {padding-top: 2.25rem; padding-bottom: var(--space-page); max-width: 1440px;}
+        section[data-testid="stSidebar"] {
+            min-width: 232px; max-width: 240px; background: #18364F;
+            border-right: 1px solid #102A3E;
         }
-        .workspace-title {font-size: .92rem; font-weight: 750; letter-spacing: .04em; line-height: 1.45; color: #183E42; margin: .35rem 0 1.25rem;}
-        .nav-group {font-size: .68rem; font-weight: 750; letter-spacing: .08em; color: #707A80; margin: 1rem 0 .35rem;}
+        section[data-testid="stSidebar"] > div {width: 232px; background: #18364F;}
+        section[data-testid="stSidebar"] p,
+        section[data-testid="stSidebar"] span,
+        section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {color: #DCE6ED;}
+        section[data-testid="stSidebar"] hr {border-color: rgba(255,255,255,.18);}
+        section[data-testid="stSidebar"] [data-testid="stButton"] button {
+            justify-content: flex-start; min-height: 2.2rem; border-radius: 0;
+            border: 1px solid rgba(255,255,255,.16); background: transparent; color: #DCE6ED;
+        }
+        section[data-testid="stSidebar"] [data-testid="stButton"] button p {color: inherit;}
+        section[data-testid="stSidebar"] [data-testid="stButton"] button:hover {
+            border-color: rgba(255,255,255,.34); background: rgba(255,255,255,.08); color: #FFFFFF;
+        }
+        section[data-testid="stSidebar"] [data-testid="stButton"] button[kind="primary"] {
+            border: 0; border-left: 4px solid #F2C94C; background: #31536D; color: #FFFFFF;
+        }
+        section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button {color: #DCE6ED;}
+        .workspace-title {font-size: .92rem; font-weight: 750; letter-spacing: .04em; line-height: 1.45; color: #FFFFFF; margin: .35rem 0 1.25rem;}
+        .nav-group {font-size: .68rem; font-weight: 750; letter-spacing: .08em; color: #AEBFCA; margin: 1rem 0 .35rem;}
         .nav-group-first {margin-top: 0;}
         [data-testid="stAppViewContainer"]:has(.st-key-beta_testing_module) .block-container {
-            max-width: none; padding-left: 1rem; padding-right: 1rem;
+            max-width: none; padding: 1.55rem .25rem .25rem;
         }
-        .st-key-beta_testing_module iframe {display: block; width: 100%; border: 0; background: #F6F8FC;}
+        [data-testid="stApp"]:has(.st-key-beta_testing_module) header[data-testid="stHeader"] {
+            height: 1.55rem; min-height: 1.55rem;
+        }
+        [data-testid="stApp"]:has(.st-key-beta_testing_module) section[data-testid="stSidebar"] {
+            min-width: 188px; max-width: 188px;
+        }
+        [data-testid="stApp"]:has(.st-key-beta_testing_module) section[data-testid="stSidebar"] > div {
+            width: 188px;
+        }
+        [data-testid="stApp"]:has(.st-key-beta_testing_module) section[data-testid="stSidebar"] [data-testid="stButton"] button {
+            min-height: 2rem; font-size: .82rem;
+        }
+        [data-testid="stApp"]:has(.st-key-beta_testing_module) section[data-testid="stSidebar"] .workspace-title {
+            font-size: .82rem; margin-bottom: .8rem;
+        }
+        .st-key-beta_testing_module [data-testid="stElementContainer"]:has(> iframe) {
+            height: auto !important;
+            min-height: 0 !important;
+            flex: 0 0 auto !important;
+            aspect-ratio: 16 / 9;
+        }
+        .st-key-beta_testing_module [data-testid="stIFrame"] {
+            height: 100% !important;
+        }
+        .st-key-beta_testing_module iframe {
+            display: block; width: 100%;
+            height: 100% !important;
+            border: 0; background: #F6F8FC;
+        }
         [data-testid="stVerticalBlock"] {gap: var(--space-content);}
         [data-testid="stHorizontalBlock"] {gap: var(--space-heading);}
         :is(.st-key-activity_section, .st-key-entry_section, .st-key-needs_top,
@@ -2261,7 +2362,7 @@ def main() -> None:
         .st-key-needs_trend [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"] {
             gap: var(--space-heading);
         }
-        h1 {font-size: 1.85rem !important; line-height: 1.2 !important; font-weight: 720 !important; padding: 0 0 .35rem !important; margin: 0;}
+        h1 {color: #18364F; font-size: 1.85rem !important; line-height: 1.2 !important; font-weight: 720 !important; padding: 0 0 .35rem !important; margin: 0;}
         h3 {
             font-size: 1.25rem !important; line-height: 1.3 !important; font-weight: 650 !important;
             padding: var(--space-content) 0 .45rem !important; margin: 0;
@@ -2285,7 +2386,7 @@ def main() -> None:
         }
         [data-testid="stCaptionContainer"] {margin-bottom: 0 !important;}
         [data-testid="stVerticalBlockBorderWrapper"] {
-            border-color: #DFE7E8 !important; border-radius: 8px !important;
+            border-color: #D8E1E7 !important; border-radius: 0 !important;
             background: #FFFFFF;
         }
         [data-testid="stVerticalBlockBorderWrapper"] > div {padding: 1rem 1rem .95rem;}
@@ -2387,19 +2488,29 @@ def main() -> None:
         [data-testid="stTabs"] [role="tablist"] {gap: var(--space-section);}
         [data-testid="stTabs"] [role="tab"] {height: 2.5rem;}
         .demo-indicator {
-            display: inline-block; color: #4C5C61; background: #EEF3F3;
-            border: 1px solid #D8E2E2; border-radius: 999px;
+            display: inline-block; color: #18364F; background: #FFF8DF;
+            border: 1px solid #E7D28A; border-left: 4px solid #F2C94C; border-radius: 0;
             padding: .18rem .58rem; margin: 0 0 var(--space-heading);
             font-size: .78rem; font-weight: 650;
         }
         .st-key-global_filter_toolbar {
-            background: #F7F9F9; border: 1px solid #E3E9E9; border-radius: 8px;
+            background: #FFFFFF; border: 1px solid #D8E1E7; border-radius: 0;
             padding: .6rem .75rem; margin-bottom: var(--space-related);
         }
         .st-key-global_filter_toolbar [data-testid="stHorizontalBlock"] {gap: .75rem; align-items: end;}
         .st-key-global_filter_toolbar [data-testid="stSelectbox"] > div > div,
         .st-key-global_filter_toolbar [data-testid="stDateInput"] input,
         .st-key-global_filter_toolbar [data-testid="stButton"] button {min-height: 2.4rem;}
+        .st-key-global_filter_toolbar .st-key-reset_global_filters button {
+            border: 1px solid #D9AE28; border-radius: 0; background: #F2C94C;
+            color: #273847; font-weight: 750;
+        }
+        .st-key-global_filter_toolbar .st-key-reset_global_filters button:hover {
+            border-color: #B8911F; background: #FFDC68; color: #273847;
+        }
+        .st-key-global_filter_toolbar [data-testid="stButtonGroup"] button[aria-pressed="true"] {
+            border-color: #238F8A; background: #DCEFED; color: #18364F;
+        }
         .st-key-global_filter_toolbar [data-testid="stButtonGroup"] {min-height: 2.4rem;}
         .filter-label {
             color: #667176; font-size: .69rem; font-weight: 650; line-height: 1.2;
@@ -2409,7 +2520,7 @@ def main() -> None:
         .filter-date {
             display: flex; align-items: center; min-height: 2.4rem; padding: 0 .7rem;
             color: #35434D; background: #FFFFFF; border: 1px solid #D8E1E2;
-            border-radius: 6px; font-size: .83rem; margin-bottom: 1rem;
+            border-radius: 0; font-size: .83rem; margin-bottom: 1rem;
         }
         .metric-status {
             display: inline-block; color: #5D666D; background: #F1F4F5;
@@ -2417,11 +2528,11 @@ def main() -> None:
             font-size: .82rem; font-weight: 600;
         }
         [data-testid="stMetric"] {
-            background: #F7FAFA; border: 1px solid #DDE8E8;
-            border-radius: 8px; padding: var(--space-content);
+            background: #FFFFFF; border: 1px solid #D8E1E7; border-top: 3px solid #238F8A;
+            border-radius: 0; padding: var(--space-content);
             min-height: 6.6rem; height: 100%;
         }
-        [data-testid="stMetricValue"] {font-size: 1.8rem; font-weight: 680;}
+        [data-testid="stMetricValue"] {color: #18364F; font-size: 1.8rem; font-weight: 680;}
         [data-testid="stMetricLabel"] {
             white-space: normal; height: auto; min-height: 2.4rem;
             font-size: .8rem; line-height: 1.35;
@@ -2450,7 +2561,7 @@ def main() -> None:
         [data-testid="stColumn"] {display: flex; min-width: 0;}
         .st-key-journey_conversion, .st-key-journey_activity {
             width: 100%; height: 100%; padding: .65rem;
-            border: 1px solid #E3E9E9; border-radius: 8px; background: #FCFDFD;
+            border: 1px solid #D8E1E7; border-radius: 0; background: #FFFFFF;
         }
         .metric-group-label {
             color: #5F6B70; font-size: .72rem; line-height: 1.25;
@@ -2542,6 +2653,321 @@ def main() -> None:
             padding: 0.2rem 0.6rem; margin-bottom: 0.4rem;
             font-size: 0.82rem; font-weight: 700;
         }
+        /* Main Dashboard: 1440 × 810 Fit-to-Page reference layout.
+           Existing visuals and interactions are preserved; only their boxes move or resize. */
+        [data-testid="stAppViewContainer"]:has(.st-key-main_report_header) .block-container {
+            padding: 1.55rem .75rem .2rem; max-width: 1440px;
+        }
+        @media (min-width: 900px) {
+            [data-testid="stAppViewContainer"]:has(.st-key-main_report_header) {
+                --main-report-fit: min(
+                        calc((100vh - 40px) / 810px),
+                    calc((100vw - 264px) / 1200px),
+                    1
+                );
+            }
+            [data-testid="stAppViewContainer"]:has(.st-key-main_report_header)
+            .block-container > [data-testid="stVerticalBlock"] {
+                width: 1200px;
+                zoom: 1;
+                transform: scale(var(--main-report-fit));
+                transform-origin: top left;
+                margin-bottom: calc((var(--main-report-fit) - 1) * 100vh) !important;
+            }
+        }
+        [data-testid="stApp"]:has(.st-key-main_report_header) header[data-testid="stHeader"] {
+            height: 1.4rem; min-height: 1.4rem;
+        }
+        [data-testid="stAppViewContainer"]:has(.st-key-main_report_header)
+        [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] {
+            gap: .35rem;
+        }
+        .st-key-main_report_header {
+            display: grid !important; grid-template-columns: 3.1fr 5fr 3.9fr;
+            grid-template-rows: 34px 48px; gap: 4px 10px; align-items: center;
+        }
+        .st-key-main_report_header > :nth-child(1) {grid-column: 1; grid-row: 1;}
+        .st-key-main_report_header > :nth-child(2) {grid-column: 2; grid-row: 1;}
+        .st-key-main_report_header > :nth-child(3) {grid-column: 3; grid-row: 1; justify-self: end;}
+        .st-key-main_report_header > :nth-child(4) {grid-column: 1 / -1; grid-row: 2;}
+        .st-key-main_report_header h1 {font-size: 1.45rem !important; padding: 0 !important;}
+        .st-key-main_report_header [data-testid="stCaptionContainer"] p {
+            font-size: .72rem; line-height: 1.25;
+        }
+        .st-key-main_report_header .demo-indicator {
+            margin: 0; padding: .14rem .45rem; font-size: .66rem; white-space: nowrap;
+        }
+        .st-key-main_report_header .st-key-global_filter_toolbar {
+            height: 48px; padding: .25rem .55rem; margin: 0;
+        }
+        .st-key-main_report_header .st-key-global_filter_toolbar [data-testid="stHorizontalBlock"] {
+            height: 40px; gap: .55rem;
+        }
+        .st-key-main_report_header .filter-label {font-size: .62rem; margin-bottom: .12rem;}
+        .st-key-main_report_header .filter-date,
+        .st-key-main_report_header .st-key-global_filter_toolbar [data-testid="stSelectbox"] > div > div,
+        .st-key-main_report_header .st-key-global_filter_toolbar [data-testid="stButton"] button,
+        .st-key-main_report_header .st-key-global_filter_toolbar [data-testid="stButtonGroup"] {
+            min-height: 1.85rem; height: 1.85rem;
+        }
+        [class*="st-key-main_page_canvas_"] {
+            height: 675px; min-height: 675px; display: grid !important;
+            grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px 10px;
+            align-items: stretch; overflow: hidden; position: relative;
+        }
+        [class*="st-key-main_page_canvas_"] > * {min-width: 0; min-height: 0; margin: 0 !important;}
+        [class*="st-key-main_page_canvas_"] > [class*="st-key-report_detail_group_"] {
+            align-self: end;
+        }
+        [class*="st-key-main_page_canvas_"] h3 {
+            font-size: .96rem !important; line-height: 1.15 !important;
+            padding: .12rem 0 0 !important;
+        }
+        [class*="st-key-main_page_canvas_"] .section-description {
+            font-size: .68rem; line-height: 1.2; margin: 0;
+        }
+        [class*="st-key-main_page_canvas_"] [data-testid="stVerticalBlockBorderWrapper"] > div {
+            padding: .42rem .55rem .38rem;
+        }
+        [class*="st-key-main_page_canvas_"] h4.chart-title {
+            font-size: .78rem !important; line-height: 1.15 !important;
+        }
+        [class*="st-key-main_page_canvas_"] .chart-subtitle,
+        [class*="st-key-main_page_canvas_"] [data-testid="stCaptionContainer"] p {
+            font-size: .64rem; line-height: 1.2;
+        }
+        [class*="st-key-main_page_canvas_"] [class*="st-key-chart_card_"] {
+            padding: 10px 12px;
+            gap: 5px;
+        }
+        [class*="st-key-main_page_canvas_"] [class*="st-key-chart_card_"] > * {
+            flex: 0 0 auto !important;
+        }
+        [class*="st-key-main_page_canvas_"] .chart-subtitle {
+            margin: 0;
+        }
+        [class*="st-key-main_page_canvas_"] .chart-heading {
+            display: grid;
+            gap: 3px;
+        }
+        [class*="st-key-main_page_canvas_"] [class*="st-key-chart_card_"] > :last-child:has([data-testid="stCaptionContainer"]) {
+            margin-top: 0;
+        }
+        [class*="st-key-main_page_canvas_"] [class*="st-key-chart_card_"] > :last-child
+        [data-testid="stCaptionContainer"] {
+            padding-block: 0;
+        }
+        [class*="st-key-main_page_canvas_"] h4.summary-heading {
+            padding: 0 !important;
+        }
+        [class*="st-key-main_page_canvas_"] [data-testid="stMetric"] {
+            min-height: 56px; padding: 4px 8px;
+            gap: 2px;
+        }
+        [class*="st-key-main_page_canvas_"] [data-testid="stMetricValue"] {font-size: 1.28rem;}
+        [class*="st-key-main_page_canvas_"] [data-testid="stMetricLabel"] {
+            min-height: 1.45rem; font-size: .68rem; line-height: 1.15;
+        }
+        [class*="st-key-main_page_canvas_"] [data-testid="stMetricLabel"] p {
+            font-size: .75rem; line-height: 1.15;
+        }
+        [class*="st-key-main_page_canvas_"] [data-testid="stExpander"] summary {
+            min-height: 28px; height: 28px; padding: .2rem .45rem;
+        }
+        [class*="st-key-main_page_canvas_"] [data-testid="stExpander"] summary p {font-size: .68rem;}
+        [class*="st-key-main_page_canvas_"] [data-testid="stPlotlyChart"],
+        [class*="st-key-main_page_canvas_"] [data-testid="stPlotlyChart"] > div,
+        [class*="st-key-main_page_canvas_"] .js-plotly-plot,
+        [class*="st-key-main_page_canvas_"] .plot-container,
+        [class*="st-key-main_page_canvas_"] .svg-container {max-width: 100%;}
+        [class*="st-key-main_page_canvas_"] [data-testid="stHorizontalBlock"],
+        [class*="st-key-main_page_canvas_"] [data-testid="stColumn"],
+        [class*="st-key-main_page_canvas_"] [data-testid="stColumn"] > [data-testid="stVerticalBlock"],
+        [class*="st-key-main_page_canvas_"] [class*="st-key-chart_card_"] {
+            min-height: 0 !important; max-height: 100%;
+        }
+        [class*="st-key-main_page_canvas_"] .summary-insight {
+            padding-bottom: .2rem; margin-bottom: .1rem;
+        }
+        [class*="st-key-main_page_canvas_"] .summary-value {font-size: .9rem; line-height: 1.15;}
+        [class*="st-key-main_page_canvas_"] .summary-descriptor,
+        [class*="st-key-main_page_canvas_"] .summary-note {font-size: .65rem; line-height: 1.2; margin-top: .1rem;}
+
+        /* Parent Portal Reach */
+        .st-key-main_page_canvas_parent_portal_reach {
+            grid-template-rows: 18px 66px 23px 302px 18px 190px 28px;
+        }
+        .st-key-main_page_canvas_parent_portal_reach .st-key-portal_trends [data-testid="stHorizontalBlock"] {
+            gap: 10px;
+        }
+        .st-key-main_page_canvas_parent_portal_reach .st-key-portal_trends [data-testid="stColumn"]:last-child {
+            flex: 4 1 0 !important; width: 0 !important;
+        }
+        .st-key-main_page_canvas_parent_portal_reach .st-key-portal_trends [data-testid="stColumn"]:first-child {
+            flex: 8 1 0 !important; width: 0 !important;
+        }
+        .st-key-main_page_canvas_parent_portal_reach .audience-mix {
+            min-height: 0; padding: 10px 0;
+        }
+        .st-key-main_page_canvas_parent_portal_reach .st-key-portal_actions [class*="st-key-chart_card_"] {
+            padding-block: 7px;
+        }
+        .st-key-main_page_canvas_parent_portal_reach > :nth-child(1) {grid-area: 1 / 1 / 2 / 4;}
+        .st-key-main_page_canvas_parent_portal_reach > :nth-child(2) {grid-area: 1 / 4 / 2 / 13; align-self: center;}
+        .st-key-main_page_canvas_parent_portal_reach > :nth-child(3) {grid-area: 2 / 1 / 3 / 13;}
+        .st-key-main_page_canvas_parent_portal_reach > :nth-child(4) {grid-area: 4 / 1 / 5 / 7;}
+        .st-key-main_page_canvas_parent_portal_reach > :nth-child(5) {grid-area: 3 / 7 / 4 / 10;}
+        .st-key-main_page_canvas_parent_portal_reach > :nth-child(6) {grid-area: 3 / 10 / 4 / 13; align-self: center;}
+        .st-key-main_page_canvas_parent_portal_reach > :nth-child(7) {grid-area: 4 / 7 / 5 / 13;}
+        .st-key-main_page_canvas_parent_portal_reach > :nth-child(8) {grid-area: 5 / 1 / 6 / 4;}
+        .st-key-main_page_canvas_parent_portal_reach > :nth-child(9) {grid-area: 5 / 4 / 6 / 13; align-self: center;}
+        .st-key-main_page_canvas_parent_portal_reach > :nth-child(10) {grid-area: 6 / 1 / 7 / 13;}
+        .st-key-main_page_canvas_parent_portal_reach > :nth-child(11) {grid-area: 7 / 1 / 8 / 7;}
+        .st-key-main_page_canvas_parent_portal_reach > :nth-child(12) {grid-area: 7 / 7 / 8 / 13;}
+
+        /* Sprout Usage */
+        .st-key-main_page_canvas_sprout_usage {grid-template-rows: 68px 20px 500px 72px;}
+        .st-key-main_page_canvas_sprout_usage > :nth-child(1) {grid-area: 1 / 1 / 2 / 13;}
+        .st-key-main_page_canvas_sprout_usage > :nth-child(2) {grid-area: 2 / 1 / 3 / 4;}
+        .st-key-main_page_canvas_sprout_usage > :nth-child(3) {grid-area: 2 / 4 / 3 / 13; align-self: center;}
+        .st-key-main_page_canvas_sprout_usage > :nth-child(4) {grid-area: 3 / 1 / 4 / 13;}
+        .st-key-main_page_canvas_sprout_usage > :nth-child(5) {grid-area: 4 / 1 / 5 / 7;}
+        .st-key-main_page_canvas_sprout_usage > :nth-child(6) {grid-area: 4 / 7 / 5 / 13;}
+
+        /* Entry & Journey */
+        .st-key-main_page_canvas_entry_journey {grid-template-rows: 130px 18px 28px 425px 54px;}
+        .st-key-main_page_canvas_entry_journey > :nth-child(1) {grid-area: 2 / 1 / 3 / 4;}
+        .st-key-main_page_canvas_entry_journey > :nth-child(2) {grid-area: 3 / 1 / 4 / 4;}
+        .st-key-main_page_canvas_entry_journey > :nth-child(3) {grid-area: 4 / 1 / 5 / 4;}
+        .st-key-main_page_canvas_entry_journey > :nth-child(4) {grid-area: 1 / 1 / 2 / 3;}
+        .st-key-main_page_canvas_entry_journey > :nth-child(5) {grid-area: 1 / 3 / 2 / 5; align-self: center;}
+        .st-key-main_page_canvas_entry_journey > :nth-child(6) {grid-area: 1 / 5 / 2 / 13;}
+        .st-key-main_page_canvas_entry_journey > :nth-child(7) {grid-area: 2 / 4 / 3 / 8;}
+        .st-key-main_page_canvas_entry_journey > :nth-child(8) {grid-area: 3 / 4 / 4 / 8;}
+        .st-key-main_page_canvas_entry_journey > :nth-child(9) {grid-area: 4 / 4 / 5 / 8;}
+        .st-key-main_page_canvas_entry_journey > :nth-child(10) {grid-area: 2 / 8 / 3 / 13;}
+        .st-key-main_page_canvas_entry_journey > :nth-child(11) {grid-area: 3 / 8 / 4 / 13;}
+        .st-key-main_page_canvas_entry_journey > :nth-child(12) {grid-area: 4 / 8 / 5 / 13;}
+        .st-key-main_page_canvas_entry_journey > :nth-child(13) {grid-area: 5 / 1 / 6 / 13;}
+        .st-key-main_page_canvas_entry_journey .st-key-chart_card_entry_performance .chart-subtitle {
+            margin-bottom: .48rem;
+        }
+
+        /* Topics & Trends */
+        .st-key-main_page_canvas_topics_trends {grid-template-rows: 18px 18px 535px 89px;}
+        .st-key-main_page_canvas_topics_trends > :nth-child(1) {grid-area: 1 / 1 / 2 / 7;}
+        .st-key-main_page_canvas_topics_trends > :nth-child(2) {grid-area: 2 / 1 / 3 / 7;}
+        .st-key-main_page_canvas_topics_trends > :nth-child(3) {grid-area: 3 / 1 / 4 / 7;}
+        .st-key-main_page_canvas_topics_trends > :nth-child(4) {grid-area: 1 / 7 / 2 / 13;}
+        .st-key-main_page_canvas_topics_trends > :nth-child(5) {grid-area: 2 / 7 / 3 / 13;}
+        .st-key-main_page_canvas_topics_trends > :nth-child(6) {grid-area: 3 / 7 / 4 / 13;}
+        .st-key-main_page_canvas_topics_trends > :nth-child(7) {grid-area: 4 / 1 / 5 / 5;}
+        .st-key-main_page_canvas_topics_trends > :nth-child(8) {grid-area: 4 / 5 / 5 / 9;}
+        .st-key-main_page_canvas_topics_trends > :nth-child(9) {grid-area: 4 / 9 / 5 / 13;}
+
+        /* Repeated Questions */
+        .st-key-main_page_canvas_repeated_questions {grid-template-rows: 68px 20px 500px 72px;}
+        .st-key-main_page_canvas_repeated_questions > :nth-child(1) {grid-area: 1 / 1 / 2 / 13;}
+        .st-key-main_page_canvas_repeated_questions > :nth-child(2) {grid-area: 2 / 1 / 3 / 4;}
+        .st-key-main_page_canvas_repeated_questions > :nth-child(3) {grid-area: 2 / 4 / 3 / 13; align-self: center;}
+        .st-key-main_page_canvas_repeated_questions > :nth-child(4) {grid-area: 3 / 1 / 4 / 13;}
+        .st-key-main_page_canvas_repeated_questions > :nth-child(5) {grid-area: 4 / 1 / 5 / 7;}
+        .st-key-main_page_canvas_repeated_questions > :nth-child(6) {grid-area: 4 / 7 / 5 / 13;}
+
+        /* Feedback Overview */
+        .st-key-main_page_canvas_feedback_overview {grid-template-rows: 68px 32px 478px 82px;}
+        .st-key-main_page_canvas_feedback_overview > :nth-child(1) {grid-area: 1 / 1 / 2 / 13;}
+        .st-key-main_page_canvas_feedback_overview > :nth-child(2) {grid-area: 2 / 1 / 3 / 4;}
+        .st-key-main_page_canvas_feedback_overview > :nth-child(3) {grid-area: 2 / 4 / 3 / 7; align-self: center;}
+        .st-key-main_page_canvas_feedback_overview > :nth-child(4) {grid-area: 3 / 1 / 4 / 7;}
+        .st-key-main_page_canvas_feedback_overview > :nth-child(5) {grid-area: 2 / 7 / 3 / 13; align-self: center;}
+        .st-key-main_page_canvas_feedback_overview > :nth-child(6) {grid-area: 3 / 7 / 4 / 13;}
+        .st-key-main_page_canvas_feedback_overview > :nth-child(7) {grid-area: 4 / 1 / 5 / 13;}
+
+        /* Explore Feedback Cases */
+        .st-key-main_page_canvas_explore_feedback_cases {grid-template-rows: 600px 70px;}
+        .st-key-main_page_canvas_explore_feedback_cases > :nth-child(1) {grid-area: 1 / 1 / 2 / 13;}
+        .st-key-main_page_canvas_explore_feedback_cases > :nth-child(2) {grid-area: 2 / 1 / 3 / 13;}
+
+        /* Operations & AI Quality */
+        .st-key-main_page_canvas_operations_ai_quality {
+            grid-template-rows: 22px 18px 18px 65px 195px 25px 65px 199px 28px;
+        }
+        .st-key-main_page_canvas_operations_ai_quality > :nth-child(1) {grid-area: 1 / 1 / 2 / 4;}
+        .st-key-main_page_canvas_operations_ai_quality > :nth-child(2) {grid-area: 1 / 4 / 2 / 13; align-self: center;}
+        .st-key-main_page_canvas_operations_ai_quality > :nth-child(3) {grid-area: 2 / 1 / 3 / 6;}
+        .st-key-main_page_canvas_operations_ai_quality > :nth-child(4) {grid-area: 3 / 1 / 4 / 6;}
+        .st-key-main_page_canvas_operations_ai_quality > :nth-child(5) {grid-area: 4 / 1 / 5 / 6;}
+        .st-key-main_page_canvas_operations_ai_quality > :nth-child(6) {grid-area: 5 / 1 / 9 / 6;}
+        .st-key-main_page_canvas_operations_ai_quality > :nth-child(7) {grid-area: 9 / 1 / 10 / 6;}
+        .st-key-main_page_canvas_operations_ai_quality > :nth-child(8) {grid-area: 2 / 6 / 3 / 13;}
+        .st-key-main_page_canvas_operations_ai_quality > :nth-child(9) {grid-area: 3 / 6 / 4 / 13;}
+        .st-key-main_page_canvas_operations_ai_quality > :nth-child(10) {grid-area: 4 / 6 / 5 / 13;}
+        .st-key-main_page_canvas_operations_ai_quality > :nth-child(11) {grid-area: 5 / 6 / 6 / 13;}
+        .st-key-main_page_canvas_operations_ai_quality > :nth-child(12) {grid-area: 6 / 6 / 7 / 9;}
+        .st-key-main_page_canvas_operations_ai_quality > :nth-child(13) {grid-area: 6 / 9 / 7 / 13; align-self: center;}
+        .st-key-main_page_canvas_operations_ai_quality > :nth-child(14) {grid-area: 7 / 6 / 8 / 13;}
+        .st-key-main_page_canvas_operations_ai_quality > :nth-child(15) {grid-area: 8 / 6 / 9 / 13;}
+        .st-key-main_page_canvas_operations_ai_quality > :nth-child(16) {grid-area: 9 / 6 / 10 / 10;}
+        .st-key-main_page_canvas_operations_ai_quality > :nth-child(17) {grid-area: 9 / 10 / 10 / 13;}
+        .st-key-main_page_canvas_operations_ai_quality .st-key-token_breakdown [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child {
+            flex: 62 1 0 !important; width: 0 !important;
+        }
+        .st-key-main_page_canvas_operations_ai_quality .st-key-token_breakdown [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child {
+            flex: 38 1 0 !important; width: 0 !important;
+        }
+        .st-key-main_page_canvas_operations_ai_quality .st-key-chart_card_processing_breakdown {
+            gap: 3px;
+            padding-block: 8px;
+        }
+
+        [class*="st-key-report_detail_panel_"] {
+            position: absolute !important;
+            inset: 0 0 auto;
+            width: auto !important;
+            height: 220px !important;
+            max-height: 220px;
+            overflow: auto !important;
+            z-index: 20;
+            background: #FFFFFF;
+        }
+        [class*="st-key-report_detail_group_"] > :has([class*="st-key-report_detail_panel_"]) {
+            display: contents;
+        }
+        [class*="st-key-report_detail_open_"] {
+            position: relative;
+            z-index: 21;
+        }
+        [class*="st-key-report_detail_open_"] button {
+            min-height: 28px;
+            padding: 2px 9px;
+            justify-content: flex-start;
+        }
+        [class*="st-key-report_detail_open_"] button p {
+            font-size: .75rem;
+        }
+        @media (max-height: 800px) {
+            [data-testid="stApp"]:has(.st-key-main_report_header) [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
+                gap: 6px;
+            }
+            [data-testid="stApp"]:has(.st-key-main_report_header) [data-testid="stSidebar"] .nav-group {
+                margin: 4px 0 0;
+            }
+            [data-testid="stApp"]:has(.st-key-main_report_header) [data-testid="stSidebar"]
+            [data-testid="stElementContainer"]:has(.nav-group) {
+                min-height: 18px;
+            }
+            [data-testid="stApp"]:has(.st-key-main_report_header) [data-testid="stSidebar"] .workspace-title {
+                margin-bottom: .6rem;
+            }
+            [data-testid="stApp"]:has(.st-key-main_report_header) [data-testid="stSidebar"] button {
+                min-height: 2rem;
+            }
+        }
+        @media (max-width: 899px) {
+            [class*="st-key-main_page_canvas_"] {height: auto; min-height: 0; display: flex !important; overflow: visible;}
+            .st-key-main_report_header {display: flex !important;}
+        }
         @media (max-width: 760px) {
             [data-testid="stHorizontalBlock"] {
                 flex-direction: column; gap: var(--space-section) !important;
@@ -2575,24 +3001,29 @@ def main() -> None:
         render_beta_testing()
         return
     tables = load_dashboard_tables(dashboard_data_root())
-    filters = render_report_header(page, tables)
-    if page == "Parent Portal Reach":
-        render_engagement_page(tables, filters, view="portal")
-    elif page == "Sprout Usage":
-        render_conversation_signals(tables, filters)
-    elif page == "Entry & Journey":
-        render_engagement_page(tables, filters, view="journey")
-    elif page == "Topics & Trends":
-        render_parent_needs_page(tables, filters)
-    elif page == "Repeated Questions":
-        render_repeated_questions_page(tables, filters)
-    elif page == "Feedback Overview":
-        render_quality_page(tables, filters, "Feedback Overview")
-    elif page == "Explore Feedback Cases":
-        render_quality_page(tables, filters, "Explore Feedback Cases")
-    elif page == "Operations & AI Quality":
-        render_operations_page(tables, filters)
-    render_metric_traceability(page)
+    with st.container(key="main_report_header"):
+        filters = render_report_header(page, tables)
+    page_key = re.sub(r"[^a-z0-9]+", "_", page.lower()).strip("_")
+    detail_mode = st.session_state.get("main_report_detail") is not None
+    with st.container(key="main_detail_mode" if detail_mode else "main_report_view"):
+        with st.container(key=f"main_page_canvas_{page_key}"):
+            if page == "Parent Portal Reach":
+                render_engagement_page(tables, filters, view="portal")
+            elif page == "Sprout Usage":
+                render_conversation_signals(tables, filters)
+            elif page == "Entry & Journey":
+                render_engagement_page(tables, filters, view="journey")
+            elif page == "Topics & Trends":
+                render_parent_needs_page(tables, filters)
+            elif page == "Repeated Questions":
+                render_repeated_questions_page(tables, filters)
+            elif page == "Feedback Overview":
+                render_quality_page(tables, filters, "Feedback Overview")
+            elif page == "Explore Feedback Cases":
+                render_quality_page(tables, filters, "Explore Feedback Cases")
+            elif page == "Operations & AI Quality":
+                render_operations_page(tables, filters)
+            render_metric_traceability(page)
 
 
 if __name__ == "__main__":

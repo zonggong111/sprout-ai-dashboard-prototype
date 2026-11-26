@@ -1,0 +1,148 @@
+{
+  "Parent Portal Reach": [
+    {
+      "label": "Unique PP users",
+      "value": "47"
+    },
+    {
+      "label": "First-time users",
+      "value": "17"
+    },
+    {
+      "label": "Returning users",
+      "value": "30"
+    },
+    {
+      "label": "Page views",
+      "value": "211"
+    },
+    {
+      "label": "Average engagement per session",
+      "value": "96.6s"
+    }
+  ],
+  "Sprout Usage": [
+    {
+      "label": "Unique Sprout users",
+      "value": "36"
+    },
+    {
+      "label": "Conversation sessions",
+      "value": "62"
+    },
+    {
+      "label": "User messages",
+      "value": "101"
+    },
+    {
+      "label": "Messages per user",
+      "value": "2.81"
+    },
+    {
+      "label": "Messages per session",
+      "value": "1.63"
+    }
+  ],
+  "Entry & Journey": [
+    {
+      "label": "Entered Sprout AI",
+      "value": "91"
+    },
+    {
+      "label": "Conversations Started",
+      "value": "66"
+    },
+    {
+      "label": "Conversion Rate",
+      "value": "72.5%"
+    },
+    {
+      "label": "Messages Sent",
+      "value": "116"
+    },
+    {
+      "label": "Messages per Conversation",
+      "value": "1.76"
+    }
+  ],
+  "Topics & Trends": [],
+  "Repeated Questions": [
+    {
+      "label": "Repeated-question clusters",
+      "value": "18"
+    },
+    {
+      "label": "Similar question variants",
+      "value": "77"
+    },
+    {
+      "label": "Largest cluster",
+      "value": "16"
+    }
+  ],
+  "Feedback Overview": [
+    {
+      "label": "Total feedback submissions",
+      "value": "32"
+    },
+    {
+      "label": "Positive",
+      "value": "22"
+    },
+    {
+      "label": "Negative",
+      "value": "6"
+    },
+    {
+      "label": "General",
+      "value": "4"
+    },
+    {
+      "label": "Negative share",
+      "value": "18.8%"
+    }
+  ],
+  "Explore Feedback Cases": [],
+  "Operations & AI Quality": [
+    {
+      "label": "System Availability",
+      "value": "99.8%"
+    },
+    {
+      "label": "API Error Rate",
+      "value": "0.3%"
+    },
+    {
+      "label": "P95 Response Time",
+      "value": "2.02s"
+    },
+    {
+      "label": "",
+      "value": ""
+    },
+    {
+      "label": "",
+      "value": ""
+    },
+    {
+      "label": "LLM Judge Flagged Conversations",
+      "value": "0"
+    },
+    {
+      "label": "Human Review Coverage",
+      "value": "31.7%"
+    },
+    {
+      "label": "Human-reviewed Conversations",
+      "value": "32"
+    },
+    {
+      "label": "Total Token Usage",
+      "value": "125,370"
+    },
+    {
+      "label": "Estimated Processing Cost",
+      "value": "US$0.28"
+    }
+  ]
+}

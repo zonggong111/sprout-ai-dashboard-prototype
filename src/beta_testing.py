@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from functools import lru_cache
 from pathlib import Path
 import re
 
 import streamlit as st
+import streamlit.components.v1 as components
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -20,7 +20,6 @@ def _read_asset(name: str) -> str:
     return path.read_text(encoding="utf-8")
 
 
-@lru_cache(maxsize=1)
 def build_beta_testing_html() -> str:
     """Inline local assets so the component has no localhost or external dependency."""
     document = _read_asset("index.html")
@@ -53,7 +52,7 @@ def build_beta_testing_html() -> str:
 
 
 def render_beta_testing() -> None:
-    """Render the three-page proposal in one isolated, responsive component."""
+    """Render the two-page proposal in an isolated, fixed 16:9 component."""
     try:
         document = build_beta_testing_html()
     except (OSError, UnicodeError, ValueError) as exc:
@@ -62,4 +61,4 @@ def render_beta_testing() -> None:
         return
 
     with st.container(key="beta_testing_module"):
-        st.iframe(document, width="stretch", height="content")
+        components.html(document, height=810, scrolling=False)

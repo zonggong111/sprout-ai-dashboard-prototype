@@ -25,9 +25,13 @@ On Windows, activate the environment with `.venv\Scripts\activate`.
 
 - `dashboard.py` is the Streamlit entry point.
 - `src/beta_testing.py` packages the static Beta Testing assets into an isolated Streamlit component.
-- `beta_testing/` contains the synthetic three-page Beta Testing visual proposal: Conversation Analytics & KB Gaps, Evaluation Results & Calibration, and Manual Marking & Discrepancy.
+- `beta_testing/` contains the synthetic two-page, Power BI-first Beta Analytics proposal: Parent Needs & Answerability, and Agent Performance & Failure Insights.
+- `BETA_SOURCE_SCHEMA_AUDIT.md`, `BETA_METRIC_DEFINITIONS.md`, `BETA_POWERBI_DATA_MODEL.md`, `BETA_ANALYTICS_POWERBI_BUILD_GUIDE.md` and `BETA_POWERBI_COMPONENT_PARITY_AUDIT.md` document the source audit and native Power BI implementation contract.
+- `BETA_ANALYTICS_POWERBI_BUILD_GUIDE.md` specifies the proposed model, measures, native visuals, coordinates and interactions for rebuilding the proposal in Power BI.
+- `MAIN_DASHBOARD_POWERBI_BUILD_SPEC.md` inventories all eight Main Dashboard pages and maps their unchanged metrics and interactions to native Power BI visuals.
 - `src/feedback_analysis.py` provides the dashboard's feedback transformations.
-- `outputs/tables/` contains only the synthetic CSV tables read by the app.
+- `outputs/tables/` contains only the synthetic CSV tables read by the Main Dashboard.
+- The Beta Analytics browser proposal uses synthetic question/evaluation examples only. Failure-only workbook aggregates are documented separately and are neither displayed nor linked to synthetic cases.
 - `requirements.txt` contains only deployed Python dependencies.
 - `DEPLOYMENT.md` contains Streamlit Community Cloud instructions.
 
@@ -39,4 +43,4 @@ does not depend on the current working directory or files outside this folder.
 The sidebar provides two top-level sections:
 
 - **Main Dashboard** retains the existing Streamlit analytics pages and filters.
-- **Beta Testing** opens the self-contained synthetic visual proposal. Its three analytical pages, filters, charts, tooltips, cross-filtering and case-detail interactions run entirely from repository-local assets.
+- **Beta Testing** opens the self-contained synthetic visual proposal. Its two analytical pages, slicers, native-visual equivalents, one-click evidence filtering and wrapped question-level evidence tables run entirely from repository-local assets.

@@ -1,0 +1,1120 @@
+{
+  "Parent Portal Reach": {
+    "mainClientHeight": 810,
+    "mainScrollHeight": 828,
+    "contentHeight": 801,
+    "plotlyCharts": 0,
+    "tables": 2,
+    "metrics": 5,
+    "overflow": [],
+    "outsideCanvas": [
+      {
+        "tag": "DIV",
+        "text": "Actions use explicit synthetic event names; they are not inferred from page views.",
+        "top": 791,
+        "bottom": 812,
+        "canvasBottom": 797,
+        "parentClasses": "st-emotion-cache-k2h9z6 e1o1x6gp2",
+        "grandparentClasses": "stMarkdown",
+        "ancestors": [
+          {
+            "tag": "DIV",
+            "testid": "stCaptionContainer",
+            "classes": "st-emotion-cache-1v9fngi ewutnf10",
+            "top": 791,
+            "bottom": 812,
+            "height": 20
+          },
+          {
+            "tag": "DIV",
+            "testid": null,
+            "classes": "st-emotion-cache-k2h9z6 e1o1x6gp2",
+            "top": 791,
+            "bottom": 812,
+            "height": 20
+          },
+          {
+            "tag": "DIV",
+            "testid": "stMarkdown",
+            "classes": "stMarkdown",
+            "top": 791,
+            "bottom": 812,
+            "height": 20
+          },
+          {
+            "tag": "DIV",
+            "testid": "stElementContainer",
+            "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+            "top": 791,
+            "bottom": 812,
+            "height": 20
+          },
+          {
+            "tag": "DIV",
+            "testid": "stVerticalBlock",
+            "classes": "stVerticalBlock st-key-chart_card_portal_action_events st-emotion-cache-1te8eqs e1dhag913",
+            "top": 472,
+            "bottom": 828,
+            "height": 356
+          },
+          {
+            "tag": "DIV",
+            "testid": "stLayoutWrapper",
+            "classes": "st-emotion-cache-18kf3ut e1dhag914",
+            "top": 472,
+            "bottom": 828,
+            "height": 356
+          },
+          {
+            "tag": "DIV",
+            "testid": "stVerticalBlock",
+            "classes": "stVerticalBlock st-emotion-cache-1bnbo98 e1dhag913",
+            "top": 472,
+            "bottom": 828,
+            "height": 356
+          },
+          {
+            "tag": "DIV",
+            "testid": "stColumn",
+            "classes": "stColumn st-emotion-cache-91d279 e1dhag912",
+            "top": 472,
+            "bottom": 828,
+            "height": 356
+          },
+          {
+            "tag": "DIV",
+            "testid": "stHorizontalBlock",
+            "classes": "stHorizontalBlock st-emotion-cache-114vndr e1dhag913",
+            "top": 472,
+            "bottom": 828,
+            "height": 356
+          }
+        ]
+      },
+      {
+        "tag": "P",
+        "text": "Actions use explicit synthetic event names; they are not inferred from page views.",
+        "top": 795,
+        "bottom": 808,
+        "canvasBottom": 797,
+        "parentClasses": "st-emotion-cache-1v9fngi ewutnf10",
+        "grandparentClasses": "st-emotion-cache-k2h9z6 e1o1x6gp2",
+        "ancestors": [
+          {
+            "tag": "P",
+            "testid": null,
+            "classes": "",
+            "top": 795,
+            "bottom": 808,
+            "height": 12
+          },
+          {
+            "tag": "DIV",
+            "testid": "stCaptionContainer",
+            "classes": "st-emotion-cache-1v9fngi ewutnf10",
+            "top": 791,
+            "bottom": 812,
+            "height": 20
+          },
+          {
+            "tag": "DIV",
+            "testid": null,
+            "classes": "st-emotion-cache-k2h9z6 e1o1x6gp2",
+            "top": 791,
+            "bottom": 812,
+            "height": 20
+          },
+          {
+            "tag": "DIV",
+            "testid": "stMarkdown",
+            "classes": "stMarkdown",
+            "top": 791,
+            "bottom": 812,
+            "height": 20
+          },
+          {
+            "tag": "DIV",
+            "testid": "stElementContainer",
+            "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+            "top": 791,
+            "bottom": 812,
+            "height": 20
+          },
+          {
+            "tag": "DIV",
+            "testid": "stVerticalBlock",
+            "classes": "stVerticalBlock st-key-chart_card_portal_action_events st-emotion-cache-1te8eqs e1dhag913",
+            "top": 472,
+            "bottom": 828,
+            "height": 356
+          },
+          {
+            "tag": "DIV",
+            "testid": "stLayoutWrapper",
+            "classes": "st-emotion-cache-18kf3ut e1dhag914",
+            "top": 472,
+            "bottom": 828,
+            "height": 356
+          },
+          {
+            "tag": "DIV",
+            "testid": "stVerticalBlock",
+            "classes": "stVerticalBlock st-emotion-cache-1bnbo98 e1dhag913",
+            "top": 472,
+            "bottom": 828,
+            "height": 356
+          },
+          {
+            "tag": "DIV",
+            "testid": "stColumn",
+            "classes": "stColumn st-emotion-cache-91d279 e1dhag912",
+            "top": 472,
+            "bottom": 828,
+            "height": 356
+          }
+        ]
+      }
+    ],
+    "topLevel": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "",
+        "height": 0
+      },
+      {
+        "index": 1,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Parent Portal Reach Understand synthetic Parent Portal reach, activity patterns, and tracked portal ",
+        "height": 86
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Reach Summary How many synthetic users reached the portal and how engagement changed over time. Uniq",
+        "height": 675
+      }
+    ],
+    "canvasChildren": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Reach Summary",
+        "height": 18
+      },
+      {
+        "index": 1,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "How many synthetic users reached the portal and how engagement changed over time.",
+        "height": 0
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Unique PP users 47 First-time users 17 Returning users 30 Page views 211 Average engagement per sess",
+        "height": 56
+      },
+      {
+        "index": 3,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Week usage trend Compare reach and page-view activity over the selected period. Both Unique users Pa",
+        "height": 215
+      },
+      {
+        "index": 4,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Engagement & Access Patterns",
+        "height": 18
+      },
+      {
+        "index": 5,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "When parents use the portal and how they progress into Sprout AI.",
+        "height": 0
+      },
+      {
+        "index": 6,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Parent Portal page views by weekday and hour Recorded page-view events are converted from UTC to Sin",
+        "height": 215
+      },
+      {
+        "index": 7,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Tracked Portal Interactions",
+        "height": 18
+      },
+      {
+        "index": 8,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Which synthetic Parent Portal actions were recorded in the bundled event export.",
+        "height": 0
+      },
+      {
+        "index": 9,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "CTA and journey actions Tracked action events in the current selection. Actions use explicit synthet",
+        "height": 215
+      },
+      {
+        "index": 10,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "keyboard_arrow_right Metrics awaiting source validation",
+        "height": 28
+      },
+      {
+        "index": 11,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "keyboard_arrow_right Metric traceability",
+        "height": 28
+      }
+    ]
+  },
+  "Sprout Usage": {
+    "mainClientHeight": 810,
+    "mainScrollHeight": 810,
+    "contentHeight": 801,
+    "plotlyCharts": 2,
+    "tables": 2,
+    "metrics": 5,
+    "overflow": [],
+    "outsideCanvas": [],
+    "topLevel": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "",
+        "height": 0
+      },
+      {
+        "index": 1,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Sprout Usage Understand how the synthetic prototype is used, including input method and conversation",
+        "height": 86
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Unique Sprout users 36 Conversation sessions 62 User messages 101 Messages per user 2.81 Messages pe",
+        "height": 675
+      }
+    ],
+    "canvasChildren": [
+      {
+        "index": 0,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Unique Sprout users 36 Conversation sessions 62 User messages 101 Messages per user 2.81 Messages pe",
+        "height": 58
+      },
+      {
+        "index": 1,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Conversation Characteristics",
+        "height": 20
+      },
+      {
+        "index": 2,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "How parents submit questions and how much interaction each conversation contains.",
+        "height": 0
+      },
+      {
+        "index": 3,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "User question input types Quick replies and free-text messages in the selected synthetic GA events. ",
+        "height": 500
+      },
+      {
+        "index": 4,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "keyboard_arrow_right Proposed metrics and source validation",
+        "height": 28
+      },
+      {
+        "index": 5,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "keyboard_arrow_right Metric traceability",
+        "height": 28
+      }
+    ]
+  },
+  "Entry & Journey": {
+    "mainClientHeight": 810,
+    "mainScrollHeight": 810,
+    "contentHeight": 801,
+    "plotlyCharts": 3,
+    "tables": 1,
+    "metrics": 5,
+    "overflow": [],
+    "outsideCanvas": [],
+    "topLevel": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "",
+        "height": 0
+      },
+      {
+        "index": 1,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Entry & Journey Follow the synthetic journey from Parent Portal entry to an active Sprout conversati",
+        "height": 86
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Parent Portal to Sprout Funnel How distinct synthetic users progress from portal use to a user messa",
+        "height": 675
+      }
+    ],
+    "canvasChildren": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Parent Portal to Sprout Funnel",
+        "height": 18
+      },
+      {
+        "index": 1,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "How distinct synthetic users progress from portal use to a user message.",
+        "height": 18
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "User engagement funnel All stages use distinct synthetic users. 47100% 4494% 3881% Sent a user messa",
+        "height": 420
+      },
+      {
+        "index": 3,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Sprout Conversation Journey",
+        "height": 142
+      },
+      {
+        "index": 4,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "How portal sessions progress from entry to active conversation.",
+        "height": 11
+      },
+      {
+        "index": 5,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "CONVERSION JOURNEY Entered Sprout AI 91 Conversations Started 66 Conversion Rate 72.5% CONVERSATION ",
+        "height": 142
+      },
+      {
+        "index": 6,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Conversation Activity by Week",
+        "height": 18
+      },
+      {
+        "index": 7,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Compare conversation starts with user-message volume.",
+        "height": 18
+      },
+      {
+        "index": 8,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Conversation activity trend Toggle between both measures or focus on a single series. Both Started c",
+        "height": 420
+      },
+      {
+        "index": 9,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "How Parents Enter Sprout AI",
+        "height": 18
+      },
+      {
+        "index": 10,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Compare usage and entry-to-conversation conversion across access routes.",
+        "height": 18
+      },
+      {
+        "index": 11,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Entry-point performance Entered sessions and started conversations by access route. keyboard_arrow_r",
+        "height": 420
+      },
+      {
+        "index": 12,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "keyboard_arrow_right Metric traceability",
+        "height": 28
+      }
+    ]
+  },
+  "Topics & Trends": {
+    "mainClientHeight": 810,
+    "mainScrollHeight": 810,
+    "contentHeight": 801,
+    "plotlyCharts": 3,
+    "tables": 2,
+    "metrics": 0,
+    "overflow": [],
+    "outsideCanvas": [],
+    "topLevel": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "",
+        "height": 0
+      },
+      {
+        "index": 1,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Topics & Trends Understand which parent needs appear most often and how question volume changes over",
+        "height": 86
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Main Topics & Parent Needs What parents ask about most in the current synthetic selection. Topic dis",
+        "height": 675
+      }
+    ],
+    "canvasChildren": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Main Topics & Parent Needs",
+        "height": 18
+      },
+      {
+        "index": 1,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "What parents ask about most in the current synthetic selection.",
+        "height": 18
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Topic distribution Questions ranked by volume in the current filter selection. 2 \u00b7 2.0% 3 \u00b7 3.0% 4 \u00b7",
+        "height": 535
+      },
+      {
+        "index": 3,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Parent Needs Trend by Week",
+        "height": 18
+      },
+      {
+        "index": 4,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "How selected question categories change over time.",
+        "height": 18
+      },
+      {
+        "index": 5,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Question volume trend Choose the leading topics or one category for a focused view. 01 Jun 08 Jun 15",
+        "height": 535
+      },
+      {
+        "index": 6,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "keyboard_arrow_right Illustrative reviewed issues by topic",
+        "height": 28
+      },
+      {
+        "index": 7,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "keyboard_arrow_right Additional analysis",
+        "height": 28
+      },
+      {
+        "index": 8,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "keyboard_arrow_right Metric traceability",
+        "height": 28
+      }
+    ]
+  },
+  "Repeated Questions": {
+    "mainClientHeight": 810,
+    "mainScrollHeight": 810,
+    "contentHeight": 801,
+    "plotlyCharts": 1,
+    "tables": 2,
+    "metrics": 3,
+    "overflow": [],
+    "outsideCanvas": [],
+    "topLevel": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "",
+        "height": 0
+      },
+      {
+        "index": 1,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Repeated Questions Review recurring or rephrased questions that may warrant clearer content or suppo",
+        "height": 86
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Repeated-question clusters 18 Similar question variants 77 Largest cluster 16 Repeated or Rephrased ",
+        "height": 675
+      }
+    ],
+    "canvasChildren": [
+      {
+        "index": 0,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Repeated-question clusters 18 Similar question variants 77 Largest cluster 16",
+        "height": 58
+      },
+      {
+        "index": 1,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Repeated or Rephrased Questions",
+        "height": 20
+      },
+      {
+        "index": 2,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Recurring needs that may warrant clearer content, prompts, or support.",
+        "height": 0
+      },
+      {
+        "index": 3,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Largest repeated-question clusters Ranked by the number of similar synthetic questions. 3 4 4 5 5 5 ",
+        "height": 500
+      },
+      {
+        "index": 4,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "keyboard_arrow_right View all clusters and example phrasings",
+        "height": 28
+      },
+      {
+        "index": 5,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "keyboard_arrow_right Metric traceability",
+        "height": 28
+      }
+    ]
+  },
+  "Feedback Overview": {
+    "mainClientHeight": 810,
+    "mainScrollHeight": 810,
+    "contentHeight": 801,
+    "plotlyCharts": 2,
+    "tables": 1,
+    "metrics": 5,
+    "overflow": [],
+    "outsideCanvas": [],
+    "topLevel": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "",
+        "height": 0
+      },
+      {
+        "index": 1,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Feedback Overview Compare positive and negative Sprout feedback, then inspect the reasons behind neg",
+        "height": 86
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Total feedback submissions 32 Positive 22 Negative 6 General 4 Negative share 18.8% Feedback Balance",
+        "height": 675
+      }
+    ],
+    "canvasChildren": [
+      {
+        "index": 0,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Total feedback submissions 32 Positive 22 Negative 6 General 4 Negative share 18.8%",
+        "height": 58
+      },
+      {
+        "index": 1,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Feedback Balance",
+        "height": 20
+      },
+      {
+        "index": 2,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Positive, negative, and general feedback shown together before issue detail.",
+        "height": 11
+      },
+      {
+        "index": 3,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Submitted feedback mix All recorded feedback types in the current synthetic selection. 22 6 4 Positi",
+        "height": 500
+      },
+      {
+        "index": 4,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Detailed reasons below use 10 negative feedback submissions from the separate conversation/backend l",
+        "height": 13
+      },
+      {
+        "index": 5,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Most common reasons for negative feedback Reasons selected by parents on negative-feedback submissio",
+        "height": 500
+      },
+      {
+        "index": 6,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "keyboard_arrow_right Metric traceability",
+        "height": 28
+      }
+    ]
+  },
+  "Explore Feedback Cases": {
+    "mainClientHeight": 810,
+    "mainScrollHeight": 810,
+    "contentHeight": 801,
+    "plotlyCharts": 1,
+    "tables": 0,
+    "metrics": 0,
+    "overflow": [],
+    "outsideCanvas": [],
+    "topLevel": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "",
+        "height": 0
+      },
+      {
+        "index": 1,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Explore Feedback Cases Inspect complete synthetic feedback cases while preserving the current filter",
+        "height": 86
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Feedback Reasons Missing details \u00b7 4 Slow or not working \u00b7 3 Hard to understand \u00b7 2 Not relevant \u00b7 2",
+        "height": 675
+      }
+    ],
+    "canvasChildren": [
+      {
+        "index": 0,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Feedback Reasons Missing details \u00b7 4 Slow or not working \u00b7 3 Hard to understand \u00b7 2 Not relevant \u00b7 2",
+        "height": 600
+      },
+      {
+        "index": 1,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "keyboard_arrow_right Advanced matrix view",
+        "height": 28
+      }
+    ]
+  },
+  "Operations & AI Quality": {
+    "mainClientHeight": 810,
+    "mainScrollHeight": 836,
+    "contentHeight": 801,
+    "plotlyCharts": 4,
+    "tables": 2,
+    "metrics": 10,
+    "overflow": [],
+    "outsideCanvas": [
+      {
+        "tag": "DIV",
+        "text": "Uses fixed synthetic assumptions\u2014not vendor pricing, validated rates, or HPB billing records.",
+        "top": 788,
+        "bottom": 820,
+        "canvasBottom": 797,
+        "parentClasses": "st-emotion-cache-k2h9z6 e1o1x6gp2",
+        "grandparentClasses": "stMarkdown",
+        "ancestors": [
+          {
+            "tag": "DIV",
+            "testid": "stCaptionContainer",
+            "classes": "st-emotion-cache-1v9fngi ewutnf10",
+            "top": 788,
+            "bottom": 820,
+            "height": 33
+          },
+          {
+            "tag": "DIV",
+            "testid": null,
+            "classes": "st-emotion-cache-k2h9z6 e1o1x6gp2",
+            "top": 788,
+            "bottom": 820,
+            "height": 33
+          },
+          {
+            "tag": "DIV",
+            "testid": "stMarkdown",
+            "classes": "stMarkdown",
+            "top": 788,
+            "bottom": 820,
+            "height": 33
+          },
+          {
+            "tag": "DIV",
+            "testid": "stElementContainer",
+            "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+            "top": 788,
+            "bottom": 820,
+            "height": 33
+          },
+          {
+            "tag": "DIV",
+            "testid": "stVerticalBlock",
+            "classes": "stVerticalBlock st-key-chart_card_processing_breakdown st-emotion-cache-1te8eqs e1dhag913",
+            "top": 529,
+            "bottom": 836,
+            "height": 307
+          },
+          {
+            "tag": "DIV",
+            "testid": "stLayoutWrapper",
+            "classes": "st-emotion-cache-18kf3ut e1dhag914",
+            "top": 529,
+            "bottom": 836,
+            "height": 307
+          },
+          {
+            "tag": "DIV",
+            "testid": "stVerticalBlock",
+            "classes": "stVerticalBlock st-emotion-cache-1bnbo98 e1dhag913",
+            "top": 529,
+            "bottom": 836,
+            "height": 307
+          },
+          {
+            "tag": "DIV",
+            "testid": "stColumn",
+            "classes": "stColumn st-emotion-cache-ls981v e1dhag912",
+            "top": 529,
+            "bottom": 836,
+            "height": 307
+          },
+          {
+            "tag": "DIV",
+            "testid": "stHorizontalBlock",
+            "classes": "stHorizontalBlock st-emotion-cache-114vndr e1dhag913",
+            "top": 529,
+            "bottom": 836,
+            "height": 307
+          }
+        ]
+      },
+      {
+        "tag": "P",
+        "text": "Uses fixed synthetic assumptions\u2014not vendor pricing, validated rates, or HPB billing records.",
+        "top": 792,
+        "bottom": 816,
+        "canvasBottom": 797,
+        "parentClasses": "st-emotion-cache-1v9fngi ewutnf10",
+        "grandparentClasses": "st-emotion-cache-k2h9z6 e1o1x6gp2",
+        "ancestors": [
+          {
+            "tag": "P",
+            "testid": null,
+            "classes": "",
+            "top": 792,
+            "bottom": 816,
+            "height": 25
+          },
+          {
+            "tag": "DIV",
+            "testid": "stCaptionContainer",
+            "classes": "st-emotion-cache-1v9fngi ewutnf10",
+            "top": 788,
+            "bottom": 820,
+            "height": 33
+          },
+          {
+            "tag": "DIV",
+            "testid": null,
+            "classes": "st-emotion-cache-k2h9z6 e1o1x6gp2",
+            "top": 788,
+            "bottom": 820,
+            "height": 33
+          },
+          {
+            "tag": "DIV",
+            "testid": "stMarkdown",
+            "classes": "stMarkdown",
+            "top": 788,
+            "bottom": 820,
+            "height": 33
+          },
+          {
+            "tag": "DIV",
+            "testid": "stElementContainer",
+            "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+            "top": 788,
+            "bottom": 820,
+            "height": 33
+          },
+          {
+            "tag": "DIV",
+            "testid": "stVerticalBlock",
+            "classes": "stVerticalBlock st-key-chart_card_processing_breakdown st-emotion-cache-1te8eqs e1dhag913",
+            "top": 529,
+            "bottom": 836,
+            "height": 307
+          },
+          {
+            "tag": "DIV",
+            "testid": "stLayoutWrapper",
+            "classes": "st-emotion-cache-18kf3ut e1dhag914",
+            "top": 529,
+            "bottom": 836,
+            "height": 307
+          },
+          {
+            "tag": "DIV",
+            "testid": "stVerticalBlock",
+            "classes": "stVerticalBlock st-emotion-cache-1bnbo98 e1dhag913",
+            "top": 529,
+            "bottom": 836,
+            "height": 307
+          },
+          {
+            "tag": "DIV",
+            "testid": "stColumn",
+            "classes": "stColumn st-emotion-cache-ls981v e1dhag912",
+            "top": 529,
+            "bottom": 836,
+            "height": 307
+          }
+        ]
+      }
+    ],
+    "topLevel": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "",
+        "height": 0
+      },
+      {
+        "index": 1,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Operations & AI Quality Explore the proposed service, review, and cost measures needed for operation",
+        "height": 86
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Proposed Operational Metrics Illustrative data. Actual monitoring sources are pending validation. Se",
+        "height": 675
+      }
+    ],
+    "canvasChildren": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Proposed Operational Metrics",
+        "height": 22
+      },
+      {
+        "index": 1,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Illustrative data. Actual monitoring sources are pending validation.",
+        "height": 13
+      },
+      {
+        "index": 2,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Service Reliability",
+        "height": 18
+      },
+      {
+        "index": 3,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Are the proposed service indicators stable enough to support a dependable experience?",
+        "height": 18
+      },
+      {
+        "index": 4,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "System Availability 99.8% API Error Rate 0.3% P95 Response Time 2.02s",
+        "height": 58
+      },
+      {
+        "index": 5,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Technical response time by week P95 is the primary slow-request indicator; P50 and average provide s",
+        "height": 491
+      },
+      {
+        "index": 6,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "keyboard_arrow_right Supporting reliability metrics",
+        "height": 28
+      },
+      {
+        "index": 7,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "AI Evaluation & Human Review",
+        "height": 18
+      },
+      {
+        "index": 8,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "How much proposed automated screening and human review activity would require oversight?",
+        "height": 18
+      },
+      {
+        "index": 9,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "LLM Judge Flagged Conversations 0 Human Review Coverage 31.7% Human-reviewed Conversations 32",
+        "height": 58
+      },
+      {
+        "index": 10,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Evaluation and review activity by week Automated flags indicate review candidates, while human-revie",
+        "height": 180
+      },
+      {
+        "index": 11,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "Token Usage & Cost",
+        "height": 18
+      },
+      {
+        "index": 12,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "What level of illustrative AI processing activity and estimated cost would need monitoring?",
+        "height": 11
+      },
+      {
+        "index": 13,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Total Token Usage 125,370 Estimated Processing Cost US$0.28",
+        "height": 58
+      },
+      {
+        "index": 14,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Token usage by week Input and output tokens remain visible as supporting workload detail. May 312026",
+        "height": 220
+      },
+      {
+        "index": 15,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "keyboard_arrow_right Metric Definitions & Data Requirements",
+        "height": 28
+      },
+      {
+        "index": 16,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "keyboard_arrow_right Metric traceability",
+        "height": 28
+      }
+    ]
+  }
+}

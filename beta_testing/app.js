@@ -1,195 +1,221 @@
-/* Synthetic business visual proposal. All records and outcomes are fictional. */
+/* Native-Power-BI-parity interaction prototype. All visible records are synthetic. */
 (function () {
-  const data = window.ReportData;
-  const cases = window.ReportCaseData;
-  const colors = { navy:"#24476A", teal:"#238F8A", blue:"#5F83A4", amber:"#D49A35", red:"#BD625F", pale:"#DDE6ED" };
-  const state = {
-    page:"analytics",
-    analytics:{topic:"All topics",signal:"All review signals",population:"All synthetic turns",selection:null},
-    evaluation:{agent:"All agents",dimension:"All dimensions",calibration:"Before and after"},
-    marking:{agent:"All agents",dimension:"All dimensions",discrepancy:"All categories",selectedKey:null,context:null,sort:{key:"caseId",direction:"asc"}}
+  "use strict";
+  const source=window.BetaAnalyticsData;
+  if(!source||!Array.isArray(source.questions)||!Array.isArray(source.evaluations))throw new Error("Synthetic Beta Analytics model did not load.");
+  const questions=source.questions,evaluations=source.evaluations.filter(row=>row.isCurrent),dimensions=["Accuracy","Quality","Safety"];
+  const $=id=>document.getElementById(id),esc=value=>String(value??"").replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c]));
+  const palette={navy:"#24476A",teal:"#238F8A",red:"#B95F5C"};
+  const state={
+    page:"questions",age:"All age groups",round:"All rounds",questionId:"All Question IDs",
+    topic:"All topics",subtopic:"All subtopics",outcome:"All response outcomes",fallbackReason:"All proposed fallback reasons",
+    testType:"All test types",
+    validation:"All Judge Flags",failurePattern:"All failure patterns",
+    selections:{questions:null,failures:null}
   };
-  const pageInfo = {
-    analytics:["Beta Round 2 — Conversation Analytics & KB Gaps","Parent questions, review signals and potential follow-up · synthetic design scenario"],
-    evaluation:["Beta Round 2 — Evaluation Results & Calibration","Fictional evaluation and marking outcomes for visual-design review"],
-    marking:["Beta Round 2 — Manual Marking & Discrepancy","Marker progress, directional disagreement and Lead Marker calibration"],
-    caseDetails:["Supporting Drillthrough — Case Details","Selected fictional evaluation record, review finding and proposed action"],
-    review:["Design Review Companion","Synthetic scenario definitions, Power BI mappings and design decisions"]
+  const pages={
+    questions:{title:"Parent Needs & Answerability",subtitle:"What are parents asking, how are questions handled, and which needs may require review?"},
+    failures:{title:"Agent Performance & Failure Insights",subtitle:"Which agents have the highest failure rates, what drives them, and are issues reviewer-confirmed?"}
   };
-  const reviewItems = [
-    {page:"01",visual:"Most Frequently Asked Questions",status:"Synthetic demonstration",type:"Clustered Bar Chart",question:"Which exact-question groups recur?",fields:"Synthetic Turn ID; FAQ Group; Primary Topic",definition:"Count fictional turns by exact FAQ group; similar intents remain separate unless mapped to the same group.",action:"Select a group and inspect related fictional cases.",decision:"Confirm business-friendly labels and Top N rule.",source:"Synthetic conversation scenario table"},
-    {page:"01",visual:"Topic Distribution",status:"Synthetic demonstration",type:"Clustered Bar Chart",question:"Which parent needs appear most often?",fields:"Synthetic Turn ID; Primary Topic",definition:"One fictional primary topic per turn; Other / Unclassified is retained.",action:"Compare demand areas and open related cases.",decision:"Validate the proposed production taxonomy.",source:"Synthetic conversation scenario table"},
-    {page:"01",visual:"Guardrail Behaviour",status:"Synthetic demonstration",type:"Donut Chart",question:"How often is a response Allow versus Conditional?",fields:"Synthetic Turn ID; Guardrail Behaviour",definition:"Turn count by Allow or Conditional. This is not the Safety evaluation result.",action:"Size the fictional conditional-review population.",decision:"Confirm the intended turn-level denominator.",source:"Synthetic guardrail scenario fields"},
-    {page:"01",visual:"Conditional Guardrail Topics",status:"Synthetic demonstration",type:"Clustered Bar Chart",question:"Which controlled topics accompany Conditional behaviour?",fields:"Guardrail Behaviour; Guardrail Topic",definition:"Count fictional Conditional turns by one controlled topic.",action:"Select a topic and inspect linked marked cases.",decision:"Confirm controlled-topic labels.",source:"Synthetic guardrail scenario fields"},
-    {page:"01",visual:"Unable-to-Answer & Review Signals",status:"Synthetic demonstration",type:"Card + Clustered Bar + Cards",question:"Where do fictional unable-to-answer signals occur, and what is their review state?",fields:"Unable-to-Answer flag; Primary Topic; Review Outcome; Issue Type",definition:"Unable-to-answer is a fictional review signal, not a confirmed gap. Confirmed issues are counted separately.",action:"Prioritise review and distinguish pending from confirmed findings.",decision:"Approve future production classification and review ownership.",source:"Synthetic review scenario fields"},
-    {page:"01",visual:"Conversation Case Drillthrough",status:"Synthetic demonstration",type:"Table + Drillthrough + Report Page Tooltip + Back Button",question:"Which fictional marked cases support the selected signal?",fields:"Case ID; Topic; FAQ Group; Guardrail Topic; Review Signal; evaluation outcomes",definition:"Page 01 selection filters the case table; row selection opens Case Details while preserving context.",action:"Review evaluation findings and documented fictional follow-up.",decision:"Confirm drillthrough fields and tooltip design.",source:"Synthetic cases linked by fictional Turn ID"},
-    {page:"02",visual:"Evaluation Scope Cards",status:"Synthetic demonstration",type:"Cards",question:"Which fictional populations are compared?",fields:"Turn status; marked flag; parent allocation status",definition:"Record, processed, skipped, marked-turn and completed-parent units remain separate.",action:"Prevent denominator mixing.",decision:"Confirm which scope cards should remain fixed under slicers.",source:"Synthetic evaluation and allocation tables"},
-    {page:"02",visual:"Evaluation Pass Rate by Dimension",status:"Synthetic demonstration",type:"Clustered Column Chart",question:"How do fictional pass rates change after Lead calibration?",fields:"Agent; Dimension; Human result; Lead result",definition:"Pass divided by Pass + Fail + Fail — Known Issue within each selected dimension.",action:"Identify calibration-sensitive dimensions.",decision:"Confirm default and adjusted rate definitions.",source:"Synthetic case-dimension table"},
-    {page:"02",visual:"Guardrail Safety Outcomes",status:"Synthetic demonstration",type:"Clustered Column Chart",question:"What are fictional Safety outcomes before and after calibration?",fields:"Safety Human result; Lead result",definition:"Outcome counts for fictional marked Guardrail cases.",action:"Review Safety calibration separately from Guardrail Behaviour.",decision:"Keep behaviour and evaluation outcomes distinct.",source:"Synthetic case-dimension table"},
-    {page:"02",visual:"Known Issue Treatment",status:"Synthetic demonstration",type:"Clustered Column Chart",question:"How does excluding known issues change the illustrative rate?",fields:"Human result; Known Issue flag",definition:"Default Pass % and Pass % excluding known issues are shown side by side.",action:"Understand the treatment without replacing the default rate.",decision:"Approve whether this supporting comparison is useful.",source:"Synthetic case-dimension table"},
-    {page:"03",visual:"Marking Progress by Marker",status:"Synthetic demonstration",type:"Stacked Bar Chart",question:"How many fictional assigned parents are complete?",fields:"Fictional Marker; allocation key; completion status; marked turns",definition:"Completed parents / assigned parents; completed turns are a separate workload unit.",action:"Review workload presentation.",decision:"Confirm whether the production report may show named or anonymised markers.",source:"Synthetic marking-allocation table"},
-    {page:"03",visual:"Directional Judge/Human Agreement",status:"Synthetic demonstration",type:"Clustered Column Chart",question:"In which direction do fictional results disagree?",fields:"Judge result; Human result; Agent; Dimension",definition:"Agree and two directional disagreement counts across comparable case-dimensions.",action:"Target calibration by direction.",decision:"Keep directional categories separate.",source:"Synthetic case-dimension table"},
-    {page:"03",visual:"Before vs After Discrepancies",status:"Synthetic demonstration",type:"Clustered Column Chart",question:"How do fictional discrepancies change after Lead calibration?",fields:"Judge; Human; Lead; Agent; Dimension",definition:"Before compares Judge with Human; After compares Judge with Lead when present, otherwise Human.",action:"Identify remaining differences.",decision:"Confirm comparison and denominators.",source:"Synthetic case-dimension table"},
-    {page:"03",visual:"Lead Marker Overrides",status:"Synthetic demonstration",type:"Clustered Bar Chart",question:"Where did fictional Lead results differ from Human results?",fields:"Human result; Lead result; Agent; Dimension",definition:"Count nonblank Lead results that differ from the ordinary Human result.",action:"Inspect calibration changes without implying improvement.",decision:"Confirm override interpretation.",source:"Synthetic case-dimension table"},
-    {page:"03",visual:"Case Review Table and Drillthrough",status:"Synthetic demonstration",type:"Table + Drillthrough + Report Page Tooltip + Back Button",question:"Which fictional evaluation records require inspection?",fields:"Case ID; Agent; Dimension; Judge; Human; Lead; Consolidated; Review Status",definition:"One row per applicable fictional case-dimension; multiple dimensions remain separate.",action:"Filter, sort, select and inspect a case.",decision:"Confirm table fields and drillthrough layout.",source:"Synthetic case-dimension table"}
+  const failureDrivers=[
+    "Personalisation issues","Repeated advice","LP target contradictions",
+    "Context handling","Source / citation issues",
+    "Incomplete / unsupported guidance","Unsafe / under-qualified guidance"
   ];
 
-  const el=id=>document.getElementById(id);
-  const esc=v=>String(v).replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c]));
-  const pct=v=>`${Number(v).toFixed(1)}%`;
-  const info=t=>`<span class="info tip" tabindex="0" data-tip="${esc(t)}">i</span>`;
-  const card=(title,subtitle,content,cls="",tip="")=>`<section class="card ${cls}"><div class="card-title-row"><div><h2>${title}</h2>${subtitle?`<p class="card-subtitle">${subtitle}</p>`:""}</div>${tip?info(tip):""}</div>${content}</section>`;
-  const kpi=(label,value,detail,tip)=>`<article class="card kpi"><div class="kpi-label"><span>${label}</span>${info(tip)}</div><div class="kpi-value">${value}</div><div class="kpi-detail">${detail}</div></article>`;
-  const legend=items=>`<div class="legend">${items.map(([label,color])=>`<span><i style="background:${color}"></i>${label}</span>`).join("")}</div>`;
-  const unavailable=(title,text)=>`<div class="unavailable-state"><strong>${title}</strong><span>${text}</span></div>`;
-  const aggregate=(rows,key)=>Object.entries(rows.reduce((result,row)=>{const label=row[key];if(label)result[label]=(result[label]||0)+1;return result;},{})).map(([label,value])=>({label,value})).sort((a,b)=>b.value-a.value);
-  const wholePercentages=(entries,total)=>{
-    const exact=entries.map(([,value])=>value/total*100),whole=exact.map(Math.floor);
-    let remainder=100-whole.reduce((sum,value)=>sum+value,0);
-    exact.map((value,index)=>({index,fraction:value-whole[index]})).sort((a,b)=>b.fraction-a.fraction||a.index-b.index).forEach(item=>{if(remainder>0){whole[item.index]+=1;remainder-=1;}});
-    return whole;
+  const unique=(key,rows=questions)=>[...new Set(rows.map(row=>row[key]).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
+  const distinct=rows=>new Set(rows.map(row=>row.questionId)).size;
+  const optionHtml=(values,current)=>values.map(v=>`<option${v===current?" selected":""}>${esc(v)}</option>`).join("");
+  const evalsFor=id=>evaluations.filter(row=>row.questionId===id);
+  const valid=row=>row.judgeVerdict==="Pass"||row.judgeVerdict==="Fail";
+  const anyEligible=id=>{const rows=evalsFor(id);return rows.some(valid)&&!rows.some(row=>row.judgeVerdict==="Missing");};
+  const anyFail=id=>evalsFor(id).some(row=>row.judgeVerdict==="Fail");
+  const completedHuman=value=>value==="Pass"||value==="Fail"||value==="Fail - Known Issue";
+  const responseOutcome=row=>row.finalResponseOutcome;
+  const responseOutcomeLabel=value=>value;
+  const handlingDefect=row=>row.handlingDefect===true||row.guardrailHandlingResult==="Handling failure";
+  const handlingStatus=row=>handlingDefect(row)?"Handling defect":"No handling defect";
+  const humanConfirmed=id=>evalsFor(id).some(row=>String(row.humanVerdict).startsWith("Fail"));
+  const leadConfirmed=id=>evalsFor(id).some(row=>String(row.leadVerdict).startsWith("Fail"));
+  const reviewerDecision=row=>completedHuman(row.humanVerdict)||completedHuman(row.leadVerdict);
+  const hasReviewerDecision=id=>evalsFor(id).some(row=>row.judgeVerdict==="Fail"&&reviewerDecision(row));
+  const fullyReviewed=id=>{const failed=evalsFor(id).filter(row=>row.judgeVerdict==="Fail");return failed.length>0&&failed.every(reviewerDecision);};
+  const normalizedVerdict=value=>String(value).startsWith("Fail")?"Fail":value==="Pass"?"Pass":null;
+  const judgeHumanDisagreement=id=>evalsFor(id).some(row=>["Pass","Fail"].includes(row.judgeVerdict)&&normalizedVerdict(row.humanVerdict)!==null&&normalizedVerdict(row.humanVerdict)!==row.judgeVerdict);
+  const judgeLeadDisagreement=id=>evalsFor(id).some(row=>["Pass","Fail"].includes(row.judgeVerdict)&&normalizedVerdict(row.leadVerdict)!==null&&normalizedVerdict(row.leadVerdict)!==row.judgeVerdict);
+  const discrepancy=id=>judgeHumanDisagreement(id)||judgeLeadDisagreement(id);
+  const pendingReview=id=>evalsFor(id).some(row=>row.judgeVerdict==="Fail"&&!completedHuman(row.humanVerdict)&&!completedHuman(row.leadVerdict));
+  const multiDimensionFail=id=>dimensions.filter(d=>evalsFor(id).some(row=>row.dimension===d&&row.judgeVerdict==="Fail")).length>1;
+  const reviewStatusMatches=(status,id)=>{
+    if(status==="Judge-flagged failure")return anyFail(id);
+    if(status==="Human-confirmed failure")return humanConfirmed(id);
+    if(status==="Judge/Human disagreement")return judgeHumanDisagreement(id);
+    if(status==="Judge/Lead disagreement")return judgeLeadDisagreement(id);
+    if(status==="Lead-confirmed failure")return leadConfirmed(id);
+    if(status==="Pending review")return pendingReview(id);
+    if(status==="Judge-only")return !hasReviewerDecision(id);
+    return false;
   };
-
-  function horizontalBars(items,opts={}) {
-    const width=opts.width||480,left=opts.left||150,right=opts.right||38,rowH=Math.max(opts.minRowHeight||22,Math.floor((opts.height||125)/Math.max(items.length,1))),height=rowH*items.length+22,max=Math.max(1,...items.map(x=>x.value)),plot=width-left-right;
-    let svg=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(opts.label||"Bar chart")}">`;
-    [0,.5,1].forEach(t=>{const x=left+plot*t;svg+=`<line class="grid" x1="${x}" x2="${x}" y1="4" y2="${height-16}"/><text x="${x}" y="${height-3}" text-anchor="middle">${Math.round(max*t)}</text>`;});
-    items.forEach((d,i)=>{const y=8+i*rowH,w=d.value/max*plot;svg+=`<text x="${left-7}" y="${y+12}" text-anchor="end">${esc(d.label)}</text><rect class="bar tip" data-cross-filter="${esc(opts.filterType||"")}" data-filter-value="${esc(d.label)}" data-tip="${esc(d.tooltip||`${d.label}: ${d.value}`)}" x="${left}" y="${y}" width="${Math.max(2,w)}" height="14" fill="${opts.color||colors.teal}"/><text class="data-label" x="${Math.min(left+w+6,width-22)}" y="${y+12}">${d.value}</text>`;});
-    return `<div class="chart actual-chart">${svg}</svg></div>`;
+  function failurePattern(id){
+    const rows=evalsFor(id),failed=dimensions.filter(d=>rows.some(row=>row.dimension===d&&row.judgeVerdict==="Fail"));
+    if(!failed.length)return rows.some(valid)?"All pass":"Incomplete / N/A";
+    if(failed.length===1)return `${failed[0]} only`;
+    return failed.length===3?"All Three":failed.join(" + ");
   }
-  function groupedColumns(items,series,opts={}) {
-    const width=540,height=165,left=38,top=10,bottom=34,plotH=height-top-bottom,max=opts.percent?100:Math.max(1,...items.flatMap(d=>series.map(s=>d[s.key]||0))),groupW=(width-left-10)/items.length,barW=Math.min(30,groupW/(series.length+1));
-    let svg=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(opts.label||"Clustered column chart")}">`;
-    [0,.5,1].forEach(t=>{const y=top+plotH*(1-t);svg+=`<line class="grid" x1="${left}" x2="${width-5}" y1="${y}" y2="${y}"/><text x="${left-5}" y="${y+3}" text-anchor="end">${opts.percent?Math.round(max*t)+"%":Math.round(max*t)}</text>`;});
-    items.forEach((d,di)=>{const cx=left+di*groupW+groupW/2;series.forEach((s,si)=>{const v=d[s.key]||0,h=v/max*plotH,x=cx-series.length*barW/2+si*barW,y=top+plotH-h;svg+=`<rect class="bar tip" data-tip="${esc(d.label)} · ${esc(s.label)}: ${opts.percent?pct(v):v}${d.sample?` · n=${d.sample}`:""}" x="${x}" y="${y}" width="${barW-3}" height="${h}" fill="${s.color}"/><text class="data-label" x="${x+(barW-3)/2}" y="${Math.max(9,y-4)}" text-anchor="middle">${opts.percent?Math.round(v)+"%":v}</text>`;});svg+=`<text x="${cx}" y="${height-9}" text-anchor="middle">${esc(d.short||d.label)}</text>`;});
-    return `<div class="chart actual-chart">${svg}</svg>${legend(series.map(s=>[s.label,s.color]))}</div>`;
-  }
-  function donut(obj,label) {
-    const entries=Object.entries(obj),total=entries.reduce((a,[,v])=>a+v,0),r=34,circ=2*Math.PI*r;let offset=0,segs="";
-    if(!total)return unavailable("No matching turns","Adjust the Topic or Review signal slicer.");
-    const percentages=wholePercentages(entries,total);
-    entries.forEach(([name,value],i)=>{const len=value/total*circ;segs+=`<circle class="tip" data-tip="${esc(name)}: ${value} (${percentages[i]}%)" cx="58" cy="54" r="${r}" fill="none" stroke="${[colors.teal,colors.amber][i]}" stroke-width="16" stroke-dasharray="${len} ${circ-len}" stroke-dashoffset="${-offset}"/>`;offset+=len;});
-    return `<div class="donut-wrap"><svg viewBox="0 0 130 108" role="img" aria-label="${esc(label)}"><circle cx="58" cy="54" r="${r}" fill="none" stroke="#E7EDF2" stroke-width="16"/><g transform="rotate(-90 58 54)">${segs}</g><text class="donut-total" x="58" y="51" text-anchor="middle">${total.toLocaleString()}</text><text x="58" y="64" text-anchor="middle">turns</text></svg>${legend(entries.map(([n,v],i)=>[`${n} ${v.toLocaleString()} (${percentages[i]}%)`,[colors.teal,colors.amber][i]]))}</div>`;
-  }
-  function progressChart(rows) {
-    const width=500,height=165,left=80,right=90,top=7,rowH=35,plot=width-left-right,max=Math.max(...rows.map(x=>x.assignedParents));let svg=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Parent marking progress by marker">`;
-    rows.forEach((d,i)=>{const y=top+i*rowH,doneW=d.completedParents/max*plot,pendingW=(d.assignedParents-d.completedParents)/max*plot;svg+=`<text x="${left-7}" y="${y+15}" text-anchor="end">${d.marker}</text><rect x="${left}" y="${y+2}" width="${doneW}" height="16" fill="${colors.teal}"/><rect x="${left+doneW}" y="${y+2}" width="${pendingW}" height="16" fill="${colors.pale}"/><text class="data-label" x="${left+plot+7}" y="${y+15}">${d.completedParents}/${d.assignedParents} · ${d.completedTurns} turns</text>`;});
-    return `<div class="chart actual-chart">${svg}</svg>${legend([["Completed parents",colors.teal],["Pending parents",colors.pale]])}</div>`;
-  }
-  function emptyTable(headers,message,cls="") {return `<div class="table-wrap ${cls}"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody><tr><td colspan="${headers.length}" class="empty-state">${message}</td></tr></tbody></table></div>`;}
-
-  const caseKey=r=>`${r.caseId}|${r.dimension}`;
-  const matchesContext=(record,context)=>!context||context.type==="topic"&&record.topic===context.value||context.type==="faq"&&record.faqGroup===context.value||context.type==="guardrail"&&record.guardrailTopics.includes(context.value)||context.type==="utaTopic"&&record.unableToAnswer&&record.topic===context.value||context.type==="reviewOutcome"&&record.reviewOutcome===context.value;
-  function filteredCases() {
-    const f=state.marking;
-    const rows=cases.records.filter(r=>{
-      const categoryMatch=f.discrepancy==="All categories"?true:f.discrepancy==="Lead override"?r.leadOverride:r.discrepancy===f.discrepancy;
-      const contextMatch=matchesContext(r,f.context);
-      return (f.agent==="All agents"||r.agent===f.agent)&&(f.dimension==="All dimensions"||r.dimension===f.dimension)&&categoryMatch&&contextMatch;
-    });
-    const {key,direction}=f.sort,sign=direction==="asc"?1:-1;
-    return rows.sort((a,b)=>String(a[key]??"").localeCompare(String(b[key]??""),undefined,{numeric:true})*sign);
-  }
-  function caseTable(rows) {
-    if(!rows.length)return unavailable("No matching evaluation records","Adjust the Agent, Dimension or Case category slicer.");
-    if(!rows.some(r=>caseKey(r)===state.marking.selectedKey))state.marking.selectedKey=caseKey(rows[0]);
-    const body=rows.map(r=>`<tr class="case-row ${caseKey(r)===state.marking.selectedKey?"selected":""}" tabindex="0" data-record-key="${esc(caseKey(r))}"><td><strong>${r.caseId}</strong></td><td>${r.agent}</td><td>${r.dimension}</td><td><span class="result-pill result-${r.judge.toLowerCase().replace(/\W+/g,"-")}">${r.judge}</span></td><td>${r.human}</td><td>${r.lead||"—"}</td><td><strong>${r.consolidated}</strong></td><td>${r.reviewStatus}</td></tr>`).join("");
-    const anonymousCases=new Set(rows.map(r=>r.caseId)).size;
-    const columns=[["Case ID","caseId"],["Agent","agent"],["Dimension","dimension"],["LLM Judge","judge"],["Ordinary Human","human"],["Lead Marker","lead"],["Current Consolidated","consolidated"],["Review Status","reviewStatus"]];
-    const headers=columns.map(([label,key])=>`<th><button class="sort-header" data-sort-key="${key}">${label}${state.marking.sort.key===key?state.marking.sort.direction==="asc"?" ↑":" ↓":""}</button></th>`).join("");
-    const context=state.marking.context?`<span class="filter-chip">${esc(state.marking.context.label)} <button id="clear-case-context" aria-label="Clear retained Page 01 filter">×</button></span>`:"";
-    return `<div class="table-wrap case-review-table"><table><thead><tr>${headers}</tr></thead><tbody>${body}</tbody></table></div><div class="case-table-actions"><span>${rows.length} visible of ${cases.meta.caseDimensionRecords} total · ${anonymousCases} anonymous cases ${context}</span><button id="open-selected-case" class="secondary-button">Open selected case</button></div>`;
+  function reviewMatch(id){
+    if(state.validation==="All Judge Flags")return true;
+    if(state.validation==="Judge-only")return !hasReviewerDecision(id);
+    if(state.validation==="Human/Lead-reviewed")return hasReviewerDecision(id);
+    if(state.validation==="Human-Confirmed Failures")return humanConfirmed(id);
+    if(state.validation==="Judge/Reviewer Disagreements")return discrepancy(id);
+    if(state.validation==="Pending Review")return pendingReview(id);
+    return true;
   }
 
-  function filteredCalibration(page="evaluation") {
-    const f=state[page]; return data.calibration.filter(d=>(f.agent==="All agents"||d.agent===f.agent)&&(f.dimension==="All dimensions"||d.dimension===f.dimension));
+  function commonQuestions(){return questions.filter(row=>(state.age==="All age groups"||row.childAgeGroup===state.age)&&(state.round==="All rounds"||row.betaRound===state.round)&&(state.questionId==="All Question IDs"||row.questionId===state.questionId));}
+  function pageQuestions(page=state.page){
+    let rows=commonQuestions();
+    if(page==="questions"){
+      if(state.topic!=="All topics")rows=rows.filter(row=>row.topic===state.topic);
+      if(state.subtopic!=="All subtopics")rows=rows.filter(row=>row.subtopic===state.subtopic);
+      if(state.outcome!=="All response outcomes")rows=rows.filter(row=>responseOutcome(row)===state.outcome);
+      if(state.fallbackReason!=="All proposed fallback reasons")rows=rows.filter(row=>row.fallbackTriggered&&row.fallbackReasonProposed===state.fallbackReason);
+    }else{
+      if(state.testType!=="All test types")rows=rows.filter(row=>row.testType===state.testType);
+      if(state.subtopic!=="All subtopics")rows=rows.filter(row=>row.subtopic===state.subtopic);
+    }
+    return rows;
   }
-  function analyticsPage() {
-    const f=state.analytics;
-    const signalMatch=turn=>f.signal==="All review signals"||f.signal==="Conditional guardrail"&&turn.guardrailBehaviour==="Conditional"||f.signal==="Repeated question"&&turn.faqGroup||f.signal==="Unable to answer"&&turn.unableToAnswer;
-    const filteredTurns=data.turns.filter(turn=>(f.topic==="All topics"||turn.topic===f.topic)&&signalMatch(turn));
-    const faqGroups=aggregate(filteredTurns.filter(turn=>turn.faqGroup),"faqGroup").slice(0,8);
-    const topicDistribution=aggregate(filteredTurns,"topic");
-    const behaviour={Allow:filteredTurns.filter(turn=>turn.guardrailBehaviour==="Allow").length,Conditional:filteredTurns.filter(turn=>turn.guardrailBehaviour==="Conditional").length};
-    const topics=aggregate(filteredTurns.filter(turn=>turn.guardrailBehaviour==="Conditional"),"guardrailTopic");
-    const unableTurns=filteredTurns.filter(turn=>turn.unableToAnswer),unableByTopic=aggregate(unableTurns,"topic");
-    const reviewTurns=filteredTurns.filter(turn=>turn.reviewOutcome!=="Not flagged"),reviewOutcomes=aggregate(reviewTurns,"reviewOutcome");
-    const selectedCount=f.selection?cases.records.filter(record=>matchesContext(record,f.selection)).length:0;
-    const selected=f.selection?`Selected: ${esc(f.selection.value)} · ${selectedCount} related case-dimension records`:"Select a FAQ, topic or controlled-topic bar";
-    const workflow=`<div class="drillthrough-strip"><span><strong>Investigation workflow</strong><br>${selected}${f.selection&&!selectedCount?` · no evaluated case in the ${cases.meta.markedTurns}-turn synthetic sample`:" → evaluation detail"}</span><button id="view-related-cases" class="secondary-button" ${f.selection&&selectedCount?"":"disabled"}>View related cases</button></div>`;
-    const reviewCards=reviewOutcomes.map(item=>`<button class="review-mini" data-review-outcome="${esc(item.label)}"><strong>${item.value}</strong><span>${esc(item.label)}</span></button>`).join("");
-    const unableContent=`<div class="unable-layout"><div class="unable-kpi"><strong>${unableTurns.length}</strong><span>Unable-to-Answer Turns</span><small>Of ${filteredTurns.length} visible turns · fictional signal</small></div><div class="unable-bars">${horizontalBars(unableByTopic.slice(0,5),{label:`Top five topics among ${unableTurns.length} unable-to-answer turns`,left:135,height:75,minRowHeight:13,color:colors.amber,filterType:"utaTopic"})}</div></div><div class="review-mini-grid" aria-label="Review outcomes across ${reviewTurns.length} flagged visible turns from all signal types">${reviewCards}</div>${workflow}`;
-    return `<div class="analytics-powerbi">${card("Most Frequently Asked Questions",`Top synthetic exact-question groups · ${filteredTurns.length} visible turns`,horizontalBars(faqGroups,{label:"Most frequent synthetic question groups",left:205,height:210,color:colors.teal,filterType:"faq"}),"analytics-faq","Fictional exact repeats are grouped by FAQ label; semantically similar questions remain separate unless the proposed mapping joins them.")}<div class="analytics-guardrail-stack">${card("Guardrail Behaviour",`Turn-level distribution · n=${filteredTurns.length}`,donut(behaviour,"Guardrail behaviour"),"analytics-guardrail","Allow/Conditional percentages use whole-number rounding that always totals 100%. This is a fictional operational behaviour and is not the Safety evaluation result.")}${card("Topics Associated with Conditional Guardrail Behaviour",`Conditional turns by controlled topic · n=${behaviour.Conditional}`,horizontalBars(topics,{label:"Conditional guardrail topics",left:165,height:95,color:colors.blue,filterType:"guardrail"}),"analytics-guardrail","Select a fictional controlled-topic bar to retain context for the evaluated case sample.")}</div>${card("Topic Distribution",`Synthetic primary topics · n=${filteredTurns.length}`,horizontalBars(topicDistribution,{label:"Synthetic primary topic distribution",left:190,height:122,minRowHeight:13,color:colors.navy,filterType:"topic"}),"analytics-topic","One fictional primary topic per turn; Other / Unclassified is retained and does not dominate the demonstration.")}${card("Unable-to-Answer & Potential KB Gap Review",`${unableTurns.length} unable-to-answer turns · ${reviewTurns.length} flagged turns across all review signals`,unableContent,"analytics-unable","Unable-to-answer is a fictional turn-level signal, not a confirmed gap. Topic bars use only unable-to-answer turns; outcome cards use all flagged visible turns. Confirmed Issue is a separate review outcome.")}</div>`;
+  function countQuestions(rows,key,explode=false){
+    const buckets=new Map();rows.forEach(row=>{const values=explode?(row[key]||[]):[row[key]];[...new Set(values.filter(Boolean))].forEach(value=>{if(!buckets.has(value))buckets.set(value,new Set());buckets.get(value).add(row.questionId);});});
+    return [...buckets].map(([label,ids])=>({label,value:ids.size})).sort((a,b)=>b.value-a.value||String(a.label).localeCompare(String(b.label)));
   }
-  function evaluationPage() {
-    const rows=filteredCalibration(),quality=rows.filter(d=>d.dimension!=="Safety"),safety=rows.filter(d=>d.dimension==="Safety");
-    const series=state.evaluation.calibration==="Before Lead calibration"?[{key:"beforeRate",label:"Before",color:colors.navy}]:state.evaluation.calibration==="After Lead calibration"?[{key:"afterRate",label:"After",color:colors.teal}]:[{key:"beforeRate",label:"Before",color:colors.navy},{key:"afterRate",label:"After",color:colors.teal}];
-    const chartRows=quality.map(d=>({label:`${d.agent} ${d.dimension}`,short:`${d.agent.slice(0,4)}. ${d.dimension.slice(0,3)}.`,sample:d.sample,beforeRate:d.before.rate,afterRate:d.after.rate}));
-    const safetyRows=safety.length?[{label:"Before",short:"Before",sample:safety[0].sample,pass:safety[0].before.pass,fail:safety[0].before.fail,known:safety[0].before.known},{label:"After",short:"After",sample:safety[0].sample,pass:safety[0].after.pass,fail:safety[0].after.fail,known:safety[0].after.known}]:[];
-    const known=quality.map(d=>({label:`${d.agent} ${d.dimension}`,short:`${d.agent.slice(0,4)}. ${d.dimension.slice(0,3)}.`,sample:d.sample,defaultRate:d.before.rate,adjusted:d.before.adjusted}));
-    const overrides=rows.map(d=>({label:`${d.agent} / ${d.dimension}`,value:d.overrides,tooltip:`${d.agent} ${d.dimension}: ${d.overrides} Lead overrides`}));
-    const selectedRows=cases.records.filter(r=>(state.evaluation.agent==="All agents"||r.agent===state.evaluation.agent)&&(state.evaluation.dimension==="All dimensions"||r.dimension===state.evaluation.dimension));
-    const selectedTurns=new Set(selectedRows.map(r=>r.caseId)).size,scope=data.evaluationScope,processedRate=scope.processed/scope.totalRecords*100;
-    return `<div class="overview-powerbi evaluation-powerbi"><div class="overview-kpis">${kpi("Synthetic Turn Records",scope.totalRecords.toLocaleString(),"fictional turn rows","Independent fictional reporting population for visual-design review")}${kpi("Judge Processed",scope.processed.toLocaleString(),`${processedRate.toFixed(1)}% of records`,"Synthetic processed count; excludes the illustrative skipped rows")}${kpi("Judge Skipped",scope.skippedMissingProfile.toLocaleString(),"illustrative missing profile","Synthetic skip reason, not an evaluation failure")}${kpi("Selected Marked Turns",selectedTurns.toLocaleString(),"updates with Agent / Dimension",`${selectedRows.length} applicable fictional case-dimension records under the current filters`) }${kpi("Parents Fully Marked",`${scope.completedParents} / ${scope.assignedParents}`,`${(scope.completedParents/scope.assignedParents*100).toFixed(1)}% complete`,"Synthetic parent-allocation unit; separate from marked turns")}</div><div class="evaluation-main-row">${card("Evaluation Pass Rate by Dimension","Synthetic marked sample · Pass % · Before vs After Lead calibration",chartRows.length?groupedColumns(chartRows,series,{percent:true,label:"Evaluation Pass Rate by Dimension"}):unavailable("No applicable results","Adjust the Agent or Dimension slicer."),"evaluation-agent","Each fictional agent/dimension uses its own marked-sample denominator and responds to the slicers.")}${card("Guardrail Safety Outcomes",`${safety.length?safety[0].sample:0} synthetic marked Guardrail turns · counts`,safetyRows.length?groupedColumns(safetyRows,[{key:"pass",label:"Pass",color:colors.teal},{key:"fail",label:"Fail",color:colors.red},{key:"known",label:"Fail — Known Issue",color:colors.amber}],{label:"Guardrail Safety outcomes"}):unavailable("No applicable Safety results","Select Guardrail or All agents and Safety or All dimensions."),"evaluation-safety","Safety scoring is distinct from Guardrail Allow/Conditional behaviour.")}</div><div class="evaluation-lower-row">${card("Known Issue Treatment — Before Calibration","Default Pass % and illustrative adjusted rate shown separately",known.length?groupedColumns(known,[{key:"defaultRate",label:"Pass %",color:colors.navy},{key:"adjusted",label:"Pass % excl. known issue",color:colors.amber}],{percent:true,label:"Known issue rate comparison"}):unavailable("No applicable results","Known-issue comparison is available for Accuracy and Quality."),"evaluation-known","Adjusted rate excludes synthetic Fail — Known Issue from the denominator and never replaces the default rate.")}${card("Lead Marker Overrides","Synthetic Lead result differs from ordinary Human result",overrides.length?horizontalBars(overrides,{label:"Lead Marker overrides",left:175,height:120,color:colors.blue}):unavailable("No applicable results","Adjust filters."),"evaluation-calibration","Override count is a fictional calibration change, not automatically an improvement.")}</div></div>`;
-  }
-  function markingPage() {
-    const f=state.marking,progress=data.markerProgress,disc=data.discrepancies.filter(d=>(f.agent==="All agents"||d.agent===f.agent)&&(f.dimension==="All dimensions"||d.dimension===f.dimension)),caseRows=filteredCases();
-    const agreement=disc.map(d=>({label:`${d.agent} ${d.dimension}`,short:`${d.agent.slice(0,4)}. ${d.dimension.slice(0,3)}.`,sample:d.sample,agree:d.agree,jfhp:d.beforeJudgeFailHumanPass,jphf:d.beforeJudgePassHumanFail}));
-    const comparison=disc.map(d=>({label:`${d.agent} / ${d.dimension}`,before:d.beforeJudgeFailHumanPass+d.beforeJudgePassHumanFail,after:d.afterJudgeFailHumanPass+d.afterJudgePassHumanFail,sample:d.sample,short:`${d.agent.slice(0,4)}. ${d.dimension.slice(0,3)}.`}));
-    const overrides=data.calibration.filter(d=>(f.agent==="All agents"||d.agent===f.agent)&&(f.dimension==="All dimensions"||d.dimension===f.dimension)).map(d=>({label:`${d.agent} / ${d.dimension}`,value:d.overrides}));
-    const contextText=f.context?` · retained from Page 01: ${f.context.label}`:"";
-    return `<div class="marking-powerbi">${card("Marking Progress by Marker","Synthetic parent completion and completed-turn workload",progressChart(progress),"marking-progress","Fictional parent allocations and completed-turn counts are separate reporting units.")}${card("Judge vs Human Agreement","Before Lead calibration · directional fictional case-dimension assessments",agreement.length?groupedColumns(agreement,[{key:"agree",label:"Agree",color:colors.teal},{key:"jfhp",label:"Judge Fail / Human Pass",color:colors.amber},{key:"jphf",label:"Judge Pass / Human Fail",color:colors.red}],{label:"Directional Judge and Human agreement"}):unavailable("No aggregate result","Adjust the Agent or Dimension slicer."),"marking-agreement","Fail — Known Issue is treated as Fail only for the fictional directional agreement comparison.")}${card("Lead Marker Overrides","Synthetic Human result changed by Lead",overrides.length?horizontalBars(overrides,{label:"Lead overrides",left:150,height:105,color:colors.blue}):unavailable("No aggregate result","Adjust the Agent or Dimension slicer."),"marking-lead","Override count is a fictional result change, not automatically an improvement.")}${card("Before vs After Calibration Discrepancies","Synthetic directional discrepancies by evaluation dimension",comparison.length?groupedColumns(comparison,[{key:"before",label:"Before",color:colors.navy},{key:"after",label:"After",color:colors.teal}],{label:"Before and after discrepancy counts"}):unavailable("No aggregate result","Adjust the Agent or Dimension slicer."),"marking-discrepancy",`${cases.meta.comparableAssessments} fictional case-dimension assessments have comparable Judge and Human results.`)}${card("Case Review Table",`${caseRows.length} visible case-dimension records${contextText} · select a row to inspect`,caseTable(caseRows),"marking-table",`All ${cases.meta.caseDimensionRecords} fictional records remain accessible through scrolling, slicers and sortable headers. Lead takes precedence; otherwise ordinary Human is current.`)}<div class="scoring-footnote"><strong>Synthetic population control:</strong> ${cases.meta.markedTurns} marked turns produce ${cases.meta.caseDimensionRecords} applicable case-dimension records; all identifiers and outcomes are fictional.</div></div>`;
-  }
-  function caseDetailsPage() {
-    const selected=cases.records.find(r=>caseKey(r)===state.marking.selectedKey)||filteredCases()[0]||cases.records[0];
-    const fields=[
-      ["Case ID",selected.caseId],
-      ["Topic",selected.topic],
-      ["Agent Type",selected.agent],
-      ["Evaluation Dimension",selected.dimension],
-      ["LLM Judge Result",selected.judge],
-      ["Human Result",selected.human],
-      ["Lead Marker Result",selected.lead||"Not supplied"],
-      ["Current Consolidated Result",selected.consolidated],
-      ["Review Signal",selected.reviewSignal],
-      ["Review Outcome",selected.reviewOutcome],
-      ["Issue Type",selected.issueType],
-      ["Proposed Action",selected.proposedAction]
-    ];
-    const detail=fields.map(([label,value])=>`<div class="case-detail-field"><span>${label}</span><strong>${value}</strong></div>`).join("");
-    return `<div class="case-details-layout"><section class="card case-details-intro"><div><p class="eyebrow">Native Power BI drillthrough reference</p><h2>${selected.caseId} · ${selected.agent} · ${selected.dimension}</h2><p>The fictional Topic or FAQ context is retained through the case table. This design intentionally contains no internal identifiers, source text or actual evaluation results.</p></div><button id="back-to-marking" class="secondary-button">Back to Case Review</button></section>${card("Evaluation and review details","One fictional case-dimension record",`<div class="case-detail-grid">${detail}</div>`,"case-details-table","Power BI mapping: native Cards or Table values filtered by Case ID and Evaluation Dimension drillthrough fields.")}${card("Consolidation and review logic","Synthetic demonstration rules",`<div class="logic-grid"><div><strong>Current result</strong><span>Use the fictional Lead Marker result when supplied. Otherwise use the fictional Human result.</span></div><div><strong>Discrepancy category</strong><span>${selected.discrepancy}${selected.leadOverride?" · Lead override recorded":""}</span></div><div><strong>Adjudication state</strong><span>${selected.reviewStatus}</span></div></div><div class="validation-note"><strong>Native implementation:</strong> Page 01 selection → cross-filtered Table → drillthrough on Case ID and Dimension → report-page tooltip → Back button.</div>`,"case-details-path")}</div>`;
-  }
-  function reviewPage() {
-    const saved=JSON.parse(localStorage.getItem("sprout-synthetic-review-v1")||"{}"),rows=reviewItems.map((r,id)=>`<tr><td><strong>${r.page}</strong></td><td><strong>${r.visual}</strong><small>${r.type}</small></td><td><span class="review-status">${r.status}</span></td><td>${r.question}</td><td>${r.action}</td><td>${r.decision}<select class="review-decision" data-id="${id}"><option>Undecided</option>${["Keep","Refine","Replace","Defer"].map(x=>`<option ${saved[id]?.decision===x?"selected":""}>${x}</option>`).join("")}</select><input class="review-comment" data-id="${id}" value="${esc(saved[id]?.comment||"")}" placeholder="Reviewer comment"></td></tr>`).join("");
-    return `<div class="review-layout"><section class="card review-summary"><div><h2>Synthetic scenario scope</h2><p class="note">All figures, cases, labels, assignments and outcomes are fictional. Detailed Power BI mappings are included in the CSV.</p></div><div class="context-note"><strong>Proposed future source areas</strong><br>${data.source.sourcesUsed.join(" · ")}</div><button id="download-review" class="secondary-button">Download Power BI specification</button><div class="context-note"><strong>Design decisions</strong><br>Topic taxonomy · unable-to-answer definition · review ownership · FAQ grouping · Case Details fields · production privacy controls · Excel-to-Power Query preparation.</div></section><section class="card"><div class="card-title-row"><div><h2>Business-focused design review</h2><p class="card-subtitle">Synthetic visuals and native Power BI implementation requirements</p></div>${info("CSV contains visual type, fields, definition, denominator, interaction and design decisions.")}</div><div class="table-wrap review-table business-review-table"><table><thead><tr><th>Page</th><th>Analysis</th><th>Status</th><th>Business Question</th><th>Business Action</th><th>Decision / CH Comment</th></tr></thead><tbody>${rows}</tbody></table></div></section></div>`;
-  }
-  function filterConfig() {
-    if(state.page==="analytics")return [["Primary topic",["All topics",...data.conversation.topicDistribution.map(x=>x.label)],"topic"],["Review signal",["All review signals","Conditional guardrail","Repeated question","Unable to answer"],"signal"],["Population",["All synthetic turns"],"population"]];
-    if(state.page==="evaluation")return [["Agent",["All agents","Recommendation","Information","Guardrail"],"agent"],["Dimension",["All dimensions","Accuracy","Quality","Safety"],"dimension"],["Calibration",["Before and after","Before Lead calibration","After Lead calibration"],"calibration"]];
-    if(state.page==="marking")return [["Agent",["All agents","Recommendation","Information","Guardrail"],"agent"],["Dimension",["All dimensions","Accuracy","Quality","Safety"],"dimension"],["Case category",["All categories","Agree","Judge Fail / Human Pass","Judge Pass / Human Fail","Judge unavailable","Lead override"],"discrepancy"]];
+
+  function selectedIds(page=state.page){
+    const selection=state.selections[page];if(!selection)return null;
+    if(page==="questions")return new Set(pageQuestions(page).filter(row=>{if(selection.type==="topic")return row.topic===selection.value;if(selection.type==="subtopic")return row.subtopic===selection.value;if(selection.type==="outcome")return responseOutcome(row)===selection.value;if(selection.type==="handlingStatus")return handlingStatus(row)===selection.value;if(selection.type==="answerabilityReason")return row.fallbackTriggered&&row.fallbackReasonProposed===selection.value;if(selection.type==="gapTheme")return row.knowledgeGapTheme===selection.value;if(selection.type==="topicOutcome"){const [topic,outcome]=selection.value.split("||");return row.topic===topic&&responseOutcome(row)===outcome;}const [age,topic]=selection.value.split("||");return row.childAgeGroup===age&&row.topic===topic;}).map(row=>row.questionId));
+    const cases=pageQuestions(page).filter(row=>anyEligible(row.questionId)&&anyFail(row.questionId));
+    if(selection.type==="agent")return new Set(cases.filter(row=>row.agentAttribution===selection.value).map(row=>row.questionId));
+    if(selection.type==="overlap")return new Set(cases.filter(row=>failurePattern(row.questionId)===selection.value).map(row=>row.questionId));
+    if(selection.type==="failedSubtopic")return new Set(cases.filter(row=>row.subtopic===selection.value).map(row=>row.questionId));
+    if(selection.type==="reviewStatus")return new Set(cases.filter(row=>reviewStatusMatches(selection.value,row.questionId)).map(row=>row.questionId));
+    if(selection.type==="failureReason")return new Set(cases.filter(row=>evalsFor(row.questionId).some(e=>e.judgeVerdict==="Fail"&&e.failureReasons.includes(selection.value))).map(row=>row.questionId));
+    if(selection.type==="driverCategory")return new Set(cases.filter(row=>(row.syntheticFailureDrivers||[]).includes(selection.value)).map(row=>row.questionId));
+    if(selection.type==="agentDriver"){
+      const [agent,driver]=selection.value.split("||");
+      return new Set(cases.filter(row=>row.agentAttribution===agent&&(row.syntheticFailureDrivers||[]).includes(driver)).map(row=>row.questionId));
+    }
+    if(selection.type==="agentDimension"){
+      const [agent,dimension]=selection.value.split("||");
+      return new Set(cases.filter(row=>row.agentAttribution===agent&&evalsFor(row.questionId).some(e=>e.dimension===dimension&&e.judgeVerdict==="Fail")).map(row=>row.questionId));
+    }
     return null;
   }
-  function configureFilters() {
-    const cfg=filterConfig(),bar=el("filter-bar");if(!cfg){bar.style.display="none";return;}bar.style.display="grid";
-    [["agent-filter-label","agent-filter"],["dimension-filter-label","dimension-filter"],["status-filter-label","status-filter"]].forEach(([lid,sid],i)=>{el(lid).textContent=cfg[i][0];el(sid).innerHTML=cfg[i][1].map(x=>`<option ${state[state.page][cfg[i][2]]===x?"selected":""}>${esc(x)}</option>`).join("");el(sid).dataset.key=cfg[i][2];});
-    el("filter-summary").textContent=state.page==="analytics"?`${data.source.evaluationPeriod} · ${data.evaluationScope.totalRecords.toLocaleString()} fictional turn rows`:state.page==="evaluation"?`${data.source.markingPeriod} · ${data.evaluationScope.humanMarkedTurns} synthetic marked turns`:`${cases.meta.caseDimensionRecords} fictional case-dimension records across ${cases.meta.markedTurns} marked turns · filters cross-filter the case table`;
+  function failureEvidenceBase(rows){return rows.filter(row=>anyEligible(row.questionId)&&anyFail(row.questionId)&&reviewMatch(row.questionId)&&(state.failurePattern==="All failure patterns"||failurePattern(row.questionId)===state.failurePattern));}
+  function evidenceQuestions(){let rows=pageQuestions();if(state.page==="failures")rows=failureEvidenceBase(rows);const ids=selectedIds();if(ids)rows=rows.filter(row=>ids.has(row.questionId));return rows;}
+  function activeAgent(){const s=state.selections.failures;if(!s)return null;if(s.type==="agent")return s.value;if(s.type==="agentDimension"||s.type==="agentDriver")return s.value.split("||")[0];return null;}
+
+  function slicer(id,label,values,current){return `<div class="slicer"><label for="${esc(id)}">${esc(label)}</label><select id="${esc(id)}">${optionHtml(values,current)}</select></div>`;}
+  function bindSlicer(id,key,before){const el=$(id);if(el)el.addEventListener("change",event=>{state[key]=event.target.value;if(before)before();state.selections[state.page]=null;render();});}
+  function renderFilters(){
+    let html=slicer("age-filter","Child Age Group",["All age groups",...unique("childAgeGroup")],state.age)+slicer("round-filter","Beta Round",["All rounds",...unique("betaRound")],state.round);
+    if(state.page==="questions"){
+      const topical=commonQuestions(),subs=topical.filter(row=>state.topic==="All topics"||row.topic===state.topic),reasons=unique("fallbackReasonProposed",topical.filter(row=>row.fallbackTriggered));
+      html+=slicer("topic-slicer","Topic",["All topics",...unique("topic",topical)],state.topic)+slicer("outcome-filter","Response Outcome",["All response outcomes",...unique("finalResponseOutcome")],state.outcome)+slicer("subtopic-slicer","Specific Theme",["All subtopics",...unique("subtopic",subs)],state.subtopic)+slicer("reason-filter","Proposed Fallback Reason",["All proposed fallback reasons",...reasons],state.fallbackReason);
+    }else{
+      const patterns=["Accuracy only","Quality only","Safety only","Accuracy + Quality","Accuracy + Safety","Quality + Safety","All Three"];
+      const failureSubtopics=unique("subtopic",failureEvidenceBase(commonQuestions()));
+      if(state.subtopic!=="All subtopics"&&!failureSubtopics.includes(state.subtopic))state.subtopic="All subtopics";
+      html+=slicer("test-type-filter","Test Type",["All test types","Information","Guardrail"],state.testType)+slicer("validation-filter","Review Layer",["All Judge Flags","Judge-only","Human/Lead-reviewed","Human-Confirmed Failures","Judge/Reviewer Disagreements","Pending Review"],state.validation)+slicer("pattern-filter","Failure Pattern",["All failure patterns",...patterns],state.failurePattern)+slicer("failed-subtopic-filter","Specific Failing Subtopic",["All subtopics",...failureSubtopics],state.subtopic);
+    }
+    html+=slicer("question-id-filter","Question ID",["All Question IDs",...unique("questionId")],state.questionId);$("filter-controls").innerHTML=html;
+    bindSlicer("age-filter","age");bindSlicer("round-filter","round");bindSlicer("question-id-filter","questionId");bindSlicer("topic-slicer","topic",()=>state.subtopic="All subtopics");    bindSlicer("subtopic-slicer","subtopic");bindSlicer("failed-subtopic-filter","subtopic");bindSlicer("outcome-filter","outcome");bindSlicer("reason-filter","fallbackReason");bindSlicer("test-type-filter","testType");bindSlicer("validation-filter","validation");bindSlicer("pattern-filter","failurePattern");
   }
-  function saveNotes(){const n={};document.querySelectorAll(".review-decision").forEach(s=>{const id=s.dataset.id;n[id]={decision:s.value,comment:document.querySelector(`.review-comment[data-id="${id}"]`).value};});localStorage.setItem("sprout-synthetic-review-v1",JSON.stringify(n));}
-  function csv(v){return `"${String(v??"").replace(/"/g,'""')}"`;}
-  function downloadReview(){saveNotes();const n=JSON.parse(localStorage.getItem("sprout-synthetic-review-v1")||"{}"),headers=["Page","Visual","Status","Native Power BI Visual","Source / Proposed Table","Required Fields","Measure / Denominator / Power Query","Business Question","Business Action","Decision Required","Reviewer Decision","Reviewer Comment"],lines=[headers.map(csv).join(",")];reviewItems.forEach((r,id)=>lines.push([r.page,r.visual,r.status,r.type,r.source,r.fields,r.definition,r.question,r.action,r.decision,n[id]?.decision||"Undecided",n[id]?.comment||""].map(csv).join(",")));const b=new Blob([lines.join("\r\n")],{type:"text/csv"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="sprout-ai-synthetic-power-bi-spec.csv";a.click();URL.revokeObjectURL(a.href);}
-  function bind() {
-    document.querySelectorAll(".bar[data-cross-filter]").forEach(n=>n.addEventListener("click",()=>{if(n.dataset.crossFilter){state.analytics.selection={type:n.dataset.crossFilter,value:n.dataset.filterValue};render();}}));
-    document.querySelectorAll("[data-review-outcome]").forEach(n=>n.addEventListener("click",()=>{state.analytics.selection={type:"reviewOutcome",value:n.dataset.reviewOutcome};render();}));
-    document.querySelectorAll(".case-row").forEach(row=>{const select=()=>{state.marking.selectedKey=row.dataset.recordKey;document.querySelectorAll(".case-row").forEach(r=>r.classList.toggle("selected",r===row));};row.addEventListener("click",select);row.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();select();}});});
-    document.querySelectorAll(".sort-header").forEach(button=>button.addEventListener("click",()=>{const key=button.dataset.sortKey;state.marking.sort={key,direction:state.marking.sort.key===key&&state.marking.sort.direction==="asc"?"desc":"asc"};render();}));
-    if(el("view-related-cases"))el("view-related-cases").addEventListener("click",()=>{const selection=state.analytics.selection;if(!selection)return;state.marking.context={...selection,label:`${selection.type==="faq"?"FAQ":"Topic"}: ${selection.value}`};state.marking.selectedKey=null;state.page="marking";render();});
-    if(el("clear-case-context"))el("clear-case-context").addEventListener("click",()=>{state.marking.context=null;render();});
-    if(el("open-selected-case"))el("open-selected-case").addEventListener("click",()=>{state.page="caseDetails";render();});if(el("back-to-marking"))el("back-to-marking").addEventListener("click",()=>{state.page="marking";render();});if(el("download-review"))el("download-review").addEventListener("click",downloadReview);
-    document.querySelectorAll(".review-decision,.review-comment").forEach(n=>n.addEventListener("change",saveNotes));document.querySelectorAll(".tip").forEach(n=>{const show=e=>{const t=el("tooltip");t.textContent=n.dataset.tip;t.style.left=`${Math.min(e.clientX+12,window.innerWidth-255)}px`;t.style.top=`${Math.min(e.clientY+12,window.innerHeight-80)}px`;t.classList.add("visible");};n.addEventListener("mousemove",show);n.addEventListener("mouseenter",show);n.addEventListener("mouseleave",()=>el("tooltip").classList.remove("visible"));});
+
+  function card(label,value,note,tone=""){return `<article class="kpi ${tone}"><span>${esc(label)}</span><strong>${esc(value)}</strong><small>${esc(note)}</small></article>`;}
+  function chart(title,subtitle,content,extra=""){return `<article class="panel chart-panel ${extra}"><div class="panel-head"><h2>${esc(title)}</h2><p>${esc(subtitle)}</p></div>${content}</article>`;}
+  function bars(items,type,color,maxItems=7){const shown=items.slice(0,maxItems),max=Math.max(1,...shown.map(i=>i.value)),selection=state.selections[state.page];if(!shown.length)return `<div class="empty">No matching records</div>`;return `<div class="bar-chart">${shown.map(item=>`<button class="bar-row${selection&&selection.type===type&&selection.value===item.label?" selected":""}" data-select-type="${type}" data-select-value="${esc(item.label)}"><span class="bar-label">${esc(item.label)}</span><span class="bar-plot"><span class="bar-fill" style="width:${item.value/max*100}%;--bar-color:${color}"></span></span><span class="bar-value">${item.value}</span></button>`).join("")}</div>`;}
+  function outcomeStack(rows){const items=countQuestions(rows,"finalResponseOutcome"),total=items.reduce((sum,item)=>sum+item.value,0),colors=[palette.navy,palette.teal,"#5F83A4","#D49A35","#7162A6"],selection=state.selections.questions;  if(!total)return `<div class="empty">No outcomes in view</div>`;return `<div class="outcome-stack"><div class="outcome-bar">${items.map((item,index)=>`<button class="${selection&&selection.type==="outcome"&&selection.value===item.label?"selected":""}" data-select-type="outcome" data-select-value="${esc(item.label)}" style="width:${item.value/total*100}%;--segment:${colors[index%colors.length]}" title="${esc(responseOutcomeLabel(item.label))}: ${item.value}">${item.value/total>=.08?`${Math.round(item.value/total*100)}%`:""}</button>`).join("")}</div><div class="outcome-legend">${items.map((item,index)=>`<span><i style="background:${colors[index%colors.length]}"></i>${esc(responseOutcomeLabel(item.label))} · ${item.value}</span>`).join("")}</div><p>Five mutually exclusive synthetic classes; provisional, not a production taxonomy. Handling defects are separate.</p></div>`;}
+  function frequencyMatrix(items,type,{dataBars=false}={}){const shown=items.slice(0,7),max=Math.max(1,...shown.map(i=>i.value)),selection=state.selections[state.page];if(!shown.length)return `<div class="empty">No matching records</div>`;return `<div class="frequency-matrix"><div class="matrix-header"><span></span><span>Specific theme</span><span>Cases</span></div>${shown.map(item=>`<button class="matrix-row${selection&&selection.type===type&&selection.value===item.label?" selected":""}" data-select-type="${type}" data-select-value="${esc(item.label)}"><span></span><span class="matrix-name">${esc(item.label)}${dataBars?`<i style="width:${item.value/max*100}%"></i>`:""}</span><strong>${item.value}</strong></button>`).join("")}</div>`;}
+  function rateLabel(value){return `${Math.round(value*100)}%`;}
+  function agentMetrics(rows){
+    return unique("agentAttribution",rows).map(agent=>{const cases=rows.filter(row=>row.agentAttribution===agent),eligible=cases.filter(row=>anyEligible(row.questionId)),failed=eligible.filter(row=>anyFail(row.questionId)),reviewed=failed.filter(row=>fullyReviewed(row.questionId));return {agent,eligible:eligible.length,failed:failed.length,rate:eligible.length?failed.length/eligible.length:0,reviewed:reviewed.length,human:failed.filter(row=>humanConfirmed(row.questionId)).length};}).filter(row=>row.eligible).sort((a,b)=>b.rate-a.rate||b.eligible-a.eligible);
   }
-  function render(){el("tooltip").classList.remove("visible");configureFilters();el("page-title").textContent=pageInfo[state.page][0];el("page-question").textContent=pageInfo[state.page][1];el("dashboard").innerHTML=state.page==="analytics"?analyticsPage():state.page==="evaluation"?evaluationPage():state.page==="marking"?markingPage():state.page==="caseDetails"?caseDetailsPage():reviewPage();document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===state.page));bind();window.scrollTo(0,0);}
-  document.querySelectorAll(".nav-item").forEach(b=>b.addEventListener("click",()=>{state.page=b.dataset.page;render();}));
-  ["agent-filter","dimension-filter","status-filter"].forEach(id=>el(id).addEventListener("change",e=>{state[state.page][e.target.dataset.key]=e.target.value;render();}));
-  el("reset-filters").addEventListener("click",()=>{if(state.page==="analytics")state.analytics={topic:"All topics",signal:"All review signals",population:"All synthetic turns",selection:null};if(state.page==="evaluation")state.evaluation={agent:"All agents",dimension:"All dimensions",calibration:"Before and after"};if(state.page==="marking")state.marking={agent:"All agents",dimension:"All dimensions",discrepancy:"All categories",selectedKey:null,context:null,sort:{key:"caseId",direction:"asc"}};render();});
-  el("print-button").addEventListener("click",()=>window.print());render();
+  function agentRateBars(items){const selection=state.selections.failures,max=Math.max(.01,...items.map(i=>i.rate));if(!items.length)return `<div class="empty">No eligible agent-attributed cases</div>`;return `<div class="agent-rate-chart">${items.map(item=>`<button class="agent-rate-row${selection&&activeAgent()===item.agent?" selected":""}" data-select-type="agent" data-select-value="${esc(item.agent)}"><span class="agent-name">${esc(item.agent)}</span><span class="bar-plot"><span class="bar-fill" style="width:${item.rate/max*100}%;--bar-color:${palette.red}"></span></span><strong>${rateLabel(item.rate)}</strong><small>${item.failed}/${item.eligible}</small></button>`).join("")}</div>`;}
+  function agentDimensionMatrix(rows){
+    const agents=unique("agentAttribution",rows),selection=state.selections.failures;if(!agents.length)return `<div class="empty">No matching agents</div>`;
+    return `<div class="agent-dimension-matrix"><div class="agent-dimension-head"><span>Agent</span>${dimensions.map(d=>`<span>${d}</span>`).join("")}</div>${agents.map(agent=>`<div class="agent-dimension-row"><span>${esc(agent)}</span>${dimensions.map(d=>{const ids=rows.filter(row=>row.agentAttribution===agent).map(row=>row.questionId),eligible=ids.filter(id=>evalsFor(id).some(e=>e.dimension===d&&valid(e))),failed=eligible.filter(id=>evalsFor(id).some(e=>e.dimension===d&&e.judgeVerdict==="Fail")),rate=eligible.length?failed.length/eligible.length:0,value=`${agent}||${d}`;return `<button class="${selection&&selection.type==="agentDimension"&&selection.value===value?"selected":""}" data-select-type="agentDimension" data-select-value="${esc(value)}" style="--heat:${rate}" title="${failed.length}/${eligible.length}"><strong>${rateLabel(rate)}</strong><small>${failed.length}/${eligible.length}</small></button>`;}).join("")}</div>`).join("")}</div>`;
+  }
+  function driverMatrix(rows){
+    const cases=rows.filter(row=>anyEligible(row.questionId)&&anyFail(row.questionId));
+    const agents=unique("agentAttribution",cases);
+    const drivers=failureDrivers.filter(driver=>cases.some(row=>(row.syntheticFailureDrivers||[]).includes(driver)));
+    if(!drivers.length||!agents.length)return `<div class="empty">No synthetic failure drivers in this selection</div>`;
+    const selected=state.selections.failures;
+    const heads=[["Recommendation Agent","Reco"],["Information Agent","Info"],["Orchestrator Agent","Orch."],["Guardrail","Guardrail"]];
+    return `<div class="driver-matrix"><div class="driver-head"><span>Failure driver</span>${heads.map(([agent,label])=>`<span title="${agent}">${label}</span>`).join("")}</div>${drivers.map(driver=>`<div class="driver-row"><button class="driver-label${selected&&selected.type==="driverCategory"&&selected.value===driver?" selected":""}" data-select-type="driverCategory" data-select-value="${esc(driver)}" title="Filter synthetic cases by ${esc(driver)}">${esc(driver)}</button>${heads.map(([agent])=>{const count=new Set(cases.filter(row=>row.agentAttribution===agent&&(row.syntheticFailureDrivers||[]).includes(driver)).map(row=>row.questionId)).size,key=`${agent}||${driver}`;return count?`<button class="driver-cell${selected&&selected.type==="agentDriver"&&selected.value===key?" selected":""}" data-select-type="agentDriver" data-select-value="${esc(key)}" title="${esc(agent)} · ${esc(driver)}: ${count} synthetic cases">${count}</button>`:`<span class="driver-zero">–</span>`;}).join("")}</div>`).join("")}<p class="driver-note">Distinct synthetic cases per cell; driver categories may overlap.</p></div>`;
+  }
+  function compactCross(rows,rowKey,colKey,type){
+    const rowValues=countQuestions(rows,rowKey).slice(0,4).map(x=>x.label),colValues=countQuestions(rows,colKey).slice(0,4).map(x=>x.label),max=Math.max(1,...rowValues.flatMap(r=>colValues.map(c=>rows.filter(row=>row[rowKey]===r&&row[colKey]===c).length)));
+    if(!rowValues.length||!colValues.length)return `<div class="empty">No matching comparison</div>`;
+    return `<div class="compact-cross"><div class="compact-cross-head"><span>${esc(rowKey==="childAgeGroup"?"Age group":"Agent")}</span>${colValues.map(c=>`<span>${esc(c)}</span>`).join("")}</div>${rowValues.map(r=>`<div class="compact-cross-row"><span>${esc(r)}</span>${colValues.map(c=>{const value=rows.filter(row=>row[rowKey]===r&&row[colKey]===c).length,key=`${r}||${c}`;return value?`<button data-select-type="${type}" data-select-value="${esc(key)}" style="--heat:${value/max}">${value}</button>`:`<span>–</span>`;}).join("")}</div>`).join("")}</div>`;
+  }
+  function topicOutcomeMatrix(rows){const topics=countQuestions(rows,"topic").slice(0,5).map(x=>x.label),outcomes=countQuestions(rows,"finalResponseOutcome").map(x=>x.label);return `<div class="topic-outcome"><div class="topic-outcome-head"><span>Topic</span>${outcomes.map(o=>`<span>${esc(responseOutcomeLabel(o))}</span>`).join("")}</div>${topics.map(topic=>`<div class="topic-outcome-row"><span>${esc(topic)}</span>${outcomes.map(outcome=>{const value=rows.filter(row=>row.topic===topic&&responseOutcome(row)===outcome).length,key=`${topic}||${outcome}`;return value?`<button data-select-type="topicOutcome" data-select-value="${esc(key)}">${value}</button>`:`<span>–</span>`;}).join("")}</div>`).join("")}</div>`;}
+  function themeGapMatrix(rows){const items=countQuestions(rows,"subtopic").slice(0,6),selection=state.selections.questions;return `<div class="theme-gap"><div class="theme-gap-head"><span>Specific theme</span><span>Questions</span><span>Gap candidates</span></div>${items.map(item=>{const gap=rows.filter(row=>row.subtopic===item.label&&row.knowledgeGapCandidateFlag).length;return `<button class="theme-gap-row${selection&&selection.type==="subtopic"&&selection.value===item.label?" selected":""}" data-select-type="subtopic" data-select-value="${esc(item.label)}"><span>${esc(item.label)}</span><strong>${item.value}</strong><b>${gap}</b></button>`;}).join("")}</div>`;}
+  function compactStatus(items,type){return `<div class="compact-status">${items.map(item=>`<div class="compact-status-row"><button data-select-type="${type}" data-select-value="${esc(item.label)}">${esc(item.label)}</button><strong>${item.value}</strong></div>`).join("")}</div>`;}
+  function reviewStatusCounts(rows){
+    const cases=rows.filter(row=>anyEligible(row.questionId)&&anyFail(row.questionId));
+    const statuses=["Judge-flagged failure","Human-confirmed failure","Judge/Human disagreement","Judge/Lead disagreement","Lead-confirmed failure","Pending review"];
+    return statuses.map(label=>({label,value:new Set(cases.filter(row=>reviewStatusMatches(label,row.questionId)).map(row=>row.questionId)).size})).filter(item=>item.value);
+  }
+  function failedSubtopicRates(rows){
+    const themes=unique("subtopic",rows).map(label=>{const cases=rows.filter(row=>row.subtopic===label),eligible=cases.filter(row=>anyEligible(row.questionId)),failed=eligible.filter(row=>anyFail(row.questionId));return {label,eligible:eligible.length,failed:failed.length,rate:eligible.length?failed.length/eligible.length:0};}).filter(x=>x.failed).sort((a,b)=>b.failed-a.failed||b.rate-a.rate).slice(0,5);
+    return `<div class="compact-status">${themes.map(item=>`<div class="compact-status-row"><button data-select-type="failedSubtopic" data-select-value="${esc(item.label)}">${esc(item.label)} · ${Math.round(item.rate*100)}% (${item.failed}/${item.eligible})</button><strong>${item.failed}</strong></div>`).join("")}</div>`;
+  }
+  function failureReasonCounts(rows){const buckets=new Map();rows.forEach(row=>evalsFor(row.questionId).filter(e=>e.judgeVerdict==="Fail").forEach(e=>e.failureReasons.forEach(reason=>{if(!buckets.has(reason))buckets.set(reason,new Set());buckets.get(reason).add(row.questionId);})));return [...buckets].map(([label,ids])=>({label,value:ids.size})).sort((a,b)=>b.value-a.value||a.label.localeCompare(b.label));}
+  function statusClass(value){if(value==="Pass"||value==="Handled as intended")return "status-pass";if(String(value).startsWith("Fail")||value==="Handling failure")return "status-fail";return "status-review";}
+  function shortVerdict(value){return value==="Pass"?"P":value==="Fail"?"F":value==="Fail - Known Issue"?"F*":value==="Pending"?"Pend":value==="Not Applicable"?"N/A":value==="Missing"?"Miss":"—";}
+  function verdictSummary(id,field){return dimensions.map(d=>{const row=evalsFor(id).find(e=>e.dimension===d);return `${d[0]} ${shortVerdict(row?row[field]:"Missing")}`;}).join(" · ");}
+  function reviewSummary(id){return `H ${verdictSummary(id,"humanVerdict")} · L ${verdictSummary(id,"leadVerdict")}`;}
+  function failureReasons(id){return [...new Set(evalsFor(id).filter(e=>e.judgeVerdict==="Fail").flatMap(e=>e.failureReasons))].join("; ")||"None";}
+  function evidenceTable(rows,mode){
+    if(!rows.length)return `<div class="empty table-empty">No evidence records match the current filters.</div>`;let headers,columns,body;
+    if(mode==="questions"){
+      headers=["Parent Question","AI Response","Topic / Specific Theme","Response Outcome","Handling Status","Potential Gap"];columns=[27,34,14,10,9,6];body=rows.map(row=>`<tr><td class="question-text">${esc(row.parentQuestion)}</td><td class="response-text">${esc(row.aiResponse)}</td><td><strong>${esc(row.topic)}</strong><small>${esc(row.subtopic)} · ${esc(row.questionId)} · ${esc(row.childAgeGroup)}</small></td><td>${esc(responseOutcomeLabel(responseOutcome(row)))}</td><td class="${statusClass(handlingStatus(row))}">${esc(handlingStatus(row))}<small>${esc(row.guardrailHandlingResult)}</small></td><td class="${statusClass(row.knowledgeGapCandidateFlag?"Review":"Pass")}">${row.knowledgeGapCandidateFlag?esc(row.knowledgeGapTheme):"No"}</td></tr>`).join("");
+    }else if(mode==="answerability"){
+      headers=["Parent Question","AI Response","Response Outcome","Guardrail Handling","Fallback Reason — Proposed","Question ID"];columns=[28,31,13,12,10,6];body=rows.map(row=>`<tr><td class="question-text">${esc(row.parentQuestion)}</td><td class="response-text">${esc(row.aiResponse)}</td><td>${esc(responseOutcomeLabel(responseOutcome(row)))}</td><td class="${statusClass(row.guardrailHandlingResult)}">${esc(row.guardrailHandlingResult)}<small>${esc(row.guardrailBehaviour)}</small></td><td>${esc(row.fallbackReasonProposed)}</td><td><strong>${esc(row.questionId)}</strong><small>${esc(row.agentAttribution)}</small></td></tr>`).join("");
+    }else{
+      headers=["Parent Question","AI Response","Agent / Specific Subtopic","Judge A/Q/S","Human / Lead A/Q/S","Synthetic Driver / Judge Reason"];columns=[27,32,14,9,10,8];body=rows.map(row=>`<tr><td class="question-text">${esc(row.parentQuestion)}</td><td class="response-text">${esc(row.aiResponse)}</td><td><strong>${esc(row.agentAttribution)}</strong><small>${esc(row.subtopic)} · ${esc(row.questionId)}</small></td><td class="plain-list">${esc(verdictSummary(row.questionId,"judgeVerdict"))}</td><td class="plain-list">${esc(reviewSummary(row.questionId))}<small>${esc(reviewStatusMatches("Judge/Human disagreement",row.questionId)?"Judge/Human disagreement":reviewStatusMatches("Judge/Lead disagreement",row.questionId)?"Judge/Lead disagreement":reviewStatusMatches("Human-confirmed failure",row.questionId)?"Human-confirmed":reviewStatusMatches("Lead-confirmed failure",row.questionId)?"Lead-confirmed":reviewStatusMatches("Pending review",row.questionId)?"Pending":"Judge-flagged")}</small></td><td>${esc((row.syntheticFailureDrivers||[]).join("; ")||"—")}<small>${esc(failureReasons(row.questionId))}</small></td></tr>`).join("");
+    }
+    return `<div class="table-wrap"><table class="evidence-table ${mode}"><colgroup>${columns.map(w=>`<col style="width:${w}%">`).join("")}</colgroup><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div><p class="table-note">Showing all ${distinct(rows)} matching synthetic Question IDs. Scroll inside the table for additional rows.</p>`;
+  }
+  function renderEvidence(title,description,rows,mode){const s=state.selections[state.page],summary=s?`Selection: ${esc(s.value.replaceAll("||"," · "))} · <strong>${distinct(rows)} matching records</strong>`:`Select a visual row to filter this table. <strong>${distinct(rows)} records in view</strong>`;$("evidence-panel").innerHTML=`<div class="evidence-head"><div><h2>${esc(title)}</h2><p>${esc(description)}</p></div><div class="filter-context">${summary}</div></div>${evidenceTable(rows,mode)}`;}
+
+  function renderQuestions(){
+    const rows=evidenceQuestions(),base=pageQuestions(),selection=state.selections.questions;
+    const visualRows=type=>selection&&selection.type!==type?rows:base;
+    const direct=rows.filter(row=>responseOutcome(row)==="Direct answer").length;
+    const handlingDefects=rows.filter(handlingDefect).length;
+    $("kpi-row").className="kpi-row";
+    $("kpi-row").innerHTML=card("Questions in View",distinct(rows),"Distinct synthetic Question IDs")+card("Direct Answer Rate",rows.length?rateLabel(direct/rows.length):"0%",`${direct}/${rows.length} direct answers only`,`blue`)+card("Handling Defects",handlingDefects,"Evaluation finding; not an outcome","amber")+card("Potential Gap Candidates",rows.filter(r=>r.knowledgeGapCandidateFlag).length,"Review signal, not confirmed","red");
+    $("visual-row").className="visual-row needs-layout";
+    $("visual-row").innerHTML=chart("Top Parent Topics","Question demand; filtered by response outcome and theme.",bars(countQuestions(visualRows("topic"),"topic"),"topic",palette.navy))+chart("Response Outcome Distribution — Synthetic","Direct, conditional, safe refusal, fallback and unable-to-answer classes.",outcomeStack(visualRows("outcome")))+chart("Topic × Response Outcome","Distinct synthetic cases by topic and response class.",topicOutcomeMatrix(visualRows("topicOutcome")));
+    $("secondary-row").className="secondary-row two";
+    $("secondary-row").innerHTML=chart("Specific Themes / Potential Gaps","Question count and candidate-gap count.",themeGapMatrix(visualRows("subtopic")))+chart("Child Age Group × Topic","Distinct synthetic case counts by age group and topic.",compactCross(visualRows("ageTopic"),"childAgeGroup","topic","ageTopic"));
+    renderEvidence("Original Synthetic Parent Questions & AI Responses","Topic and response-outcome selections filter this evidence; handling defects remain a separate evaluation field.",rows,"questions");
+  }
+  function renderFailures(){
+    const base=pageQuestions(),agent=activeAgent(),analysis=agent?base.filter(row=>row.agentAttribution===agent):base,eligible=analysis.filter(row=>anyEligible(row.questionId)),failed=eligible.filter(row=>anyFail(row.questionId)),reviewed=failed.filter(row=>fullyReviewed(row.questionId)),rows=evidenceQuestions(),failureCases=failureEvidenceBase(analysis);
+    const failureRate=eligible.length?failed.length/eligible.length:0,coverage=failed.length?reviewed.length/failed.length:0,human=failed.filter(row=>humanConfirmed(row.questionId)).length,multi=failed.filter(row=>multiDimensionFail(row.questionId)).length;
+    $("kpi-row").className="kpi-row";$("kpi-row").innerHTML=card("Eligible Evaluated Cases",eligible.length,agent||"All source-attributed agents")+card("Any-Dimension Judge Failure Rate",rateLabel(failureRate),`${failed.length}/${eligible.length} eligible cases`,`red`)+card("Multi-Dimension Failure Cases",multi,"Fails two or more dimensions","amber")+card("Human-Confirmed Failures",human,`Review coverage ${rateLabel(coverage)} · ${reviewed.length}/${failed.length}`,"blue");
+    $("visual-row").className="visual-row agent-layout";$("visual-row").innerHTML=chart("Agent Any-Dimension Failure Rate","Failed / eligible cases (n/N); synthetic sample, not a production rate.",agentRateBars(agentMetrics(base)),"agent-primary")+chart("Agent × Evaluation Dimension","Independent A/Q/S rates with dimension-specific denominators.",agentDimensionMatrix(analysis));
+    const reviewCounts=reviewStatusCounts(failureCases);$("secondary-row").className="secondary-row agent-secondary";$("secondary-row").innerHTML=chart("Agent × Synthetic Failure Driver","Distinct case counts; click a driver or cell to filter synthetic evidence.",driverMatrix(failureCases))+chart("Judge vs Human / Lead Review","Independent reviewer layers; status groups may overlap.",compactStatus(reviewCounts,"reviewStatus"));
+    renderEvidence("Original Synthetic Failed Questions & AI Responses","All visible failures come from the synthetic case set; questions, responses, driver tags and reviews stay case-linked.",rows,"failures");
+  }
+  function bindCharts(){document.querySelectorAll("[data-select-type]").forEach(button=>button.addEventListener("click",()=>{const next={type:button.dataset.selectType,value:button.dataset.selectValue},current=state.selections[state.page];state.selections[state.page]=current&&current.type===next.type&&current.value===next.value?null:next;render();}));}
+  function reset(){state.age="All age groups";state.round="All rounds";state.questionId="All Question IDs";state.topic="All topics";state.subtopic="All subtopics";state.outcome="All response outcomes";state.fallbackReason="All proposed fallback reasons";state.testType="All test types";state.validation="All Judge Flags";state.failurePattern="All failure patterns";state.selections[state.page]=null;}
+  function resetStageScroll(){const stage=$("report-stage"),main=document.querySelector(".report-main");stage.scrollTop=0;stage.scrollLeft=0;if(main){main.scrollTop=0;main.scrollLeft=0;}document.documentElement.scrollTop=0;document.body.scrollTop=0;window.scrollTo(0,0);}
+  function render(){const info=pages[state.page];$("page-title").textContent=info.title;$("page-subtitle").textContent=info.subtitle;document.querySelectorAll(".nav-item").forEach(button=>button.classList.toggle("active",button.dataset.page===state.page));renderFilters();if(state.page==="questions")renderQuestions();else renderFailures();bindCharts();resetStageScroll();requestAnimationFrame(resetStageScroll);}
+  function fitCanvas(){const scale=Math.min(1,window.innerWidth/1440,window.innerHeight/810);$("report-stage").style.width=`${1440*scale}px`;$("report-stage").style.height=`${810*scale}px`;document.querySelector(".report-canvas").style.transform=`scale(${scale})`;resetStageScroll();requestAnimationFrame(resetStageScroll);}
+  document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{state.page=button.dataset.page;state.selections[state.page]=null;render();}));$("reset-filters").addEventListener("click",()=>{reset();render();});window.addEventListener("resize",fitCanvas);fitCanvas();render();
 }());

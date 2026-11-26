@@ -1,0 +1,22 @@
+{
+  "name": "Sprout AI Beta Analytics — Design Review",
+  "dataColors": ["#24476A", "#238F8A", "#5F83A4", "#D49A35", "#B95F5C", "#8A9AA8"],
+  "background": "#F5F7F9",
+  "foreground": "#253746",
+  "tableAccent": "#238F8A",
+  "textClasses": {
+    "title": {"fontFace": "Segoe UI Semibold", "fontSize": 18, "color": "#24476A"},
+    "header": {"fontFace": "Segoe UI Semibold", "fontSize": 14, "color": "#24476A"},
+    "label": {"fontFace": "Segoe UI", "fontSize": 14, "color": "#647685"},
+    "callout": {"fontFace": "Segoe UI Semibold", "fontSize": 28, "color": "#19364F"}
+  },
+  "visualStyles": {
+    "*": {
+      "*": {
+        "background": [{"show": true, "color": {"solid": {"color": "#FFFFFF"}}, "transparency": 0}],
+        "border": [{"show": true, "color": {"solid": {"color": "#D8E1E7"}}, "radius": 0}],
+        "visualHeader": [{"show": false}]
+      }
+    }
+  }
+}

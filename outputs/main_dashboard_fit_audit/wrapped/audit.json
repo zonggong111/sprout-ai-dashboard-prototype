@@ -1,0 +1,258 @@
+{
+  "Parent Portal Reach": {
+    "mainClientHeight": 810,
+    "mainScrollHeight": 1909,
+    "contentHeight": 1909,
+    "plotlyCharts": 0,
+    "tables": 0,
+    "metrics": 5,
+    "overflow": [],
+    "topLevel": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "",
+        "height": 0
+      },
+      {
+        "index": 1,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Parent Portal Reach Understand synthetic Parent Portal reach, activity patterns, and tracked portal ",
+        "height": 204
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Reach Summary How many synthetic users reached the portal and how engagement changed over time. Uniq",
+        "height": 1614
+      }
+    ]
+  },
+  "Sprout Usage": {
+    "mainClientHeight": 810,
+    "mainScrollHeight": 984,
+    "contentHeight": 985,
+    "plotlyCharts": 2,
+    "tables": 2,
+    "metrics": 5,
+    "overflow": [],
+    "topLevel": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "",
+        "height": 0
+      },
+      {
+        "index": 1,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Sprout Usage Understand how the synthetic prototype is used, including input method and conversation",
+        "height": 204
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Unique Sprout users 36 Conversation sessions 62 User messages 101 Messages per user 2.81 Messages pe",
+        "height": 690
+      }
+    ]
+  },
+  "Entry & Journey": {
+    "mainClientHeight": 810,
+    "mainScrollHeight": 1976,
+    "contentHeight": 1977,
+    "plotlyCharts": 3,
+    "tables": 1,
+    "metrics": 5,
+    "overflow": [],
+    "topLevel": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "",
+        "height": 0
+      },
+      {
+        "index": 1,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Entry & Journey Follow the synthetic journey from Parent Portal entry to an active Sprout conversati",
+        "height": 204
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Parent Portal to Sprout Funnel How distinct synthetic users progress from portal use to a user messa",
+        "height": 1682
+      }
+    ]
+  },
+  "Topics & Trends": {
+    "mainClientHeight": 810,
+    "mainScrollHeight": 1518,
+    "contentHeight": 1519,
+    "plotlyCharts": 3,
+    "tables": 2,
+    "metrics": 0,
+    "overflow": [],
+    "topLevel": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "",
+        "height": 0
+      },
+      {
+        "index": 1,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Topics & Trends Understand which parent needs appear most often and how question volume changes over",
+        "height": 204
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Main Topics & Parent Needs What parents ask about most in the current synthetic selection. Topic dis",
+        "height": 1223
+      }
+    ]
+  },
+  "Repeated Questions": {
+    "mainClientHeight": 810,
+    "mainScrollHeight": 1070,
+    "contentHeight": 1071,
+    "plotlyCharts": 1,
+    "tables": 2,
+    "metrics": 3,
+    "overflow": [],
+    "topLevel": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "",
+        "height": 0
+      },
+      {
+        "index": 1,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Repeated Questions Review recurring or rephrased questions that may warrant clearer content or suppo",
+        "height": 204
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Repeated-question clusters 18 Similar question variants 77 Largest cluster 16 Repeated or Rephrased ",
+        "height": 775
+      }
+    ]
+  },
+  "Feedback Overview": {
+    "mainClientHeight": 810,
+    "mainScrollHeight": 1301,
+    "contentHeight": 1301,
+    "plotlyCharts": 2,
+    "tables": 1,
+    "metrics": 5,
+    "overflow": [],
+    "topLevel": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "",
+        "height": 0
+      },
+      {
+        "index": 1,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Feedback Overview Compare positive and negative Sprout feedback, then inspect the reasons behind neg",
+        "height": 204
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Total feedback submissions 32 Positive 22 Negative 6 General 4 Negative share 18.8% Feedback Balance",
+        "height": 1006
+      }
+    ]
+  },
+  "Explore Feedback Cases": {
+    "mainClientHeight": 810,
+    "mainScrollHeight": 939,
+    "contentHeight": 940,
+    "plotlyCharts": 1,
+    "tables": 0,
+    "metrics": 0,
+    "overflow": [],
+    "topLevel": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "",
+        "height": 0
+      },
+      {
+        "index": 1,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Explore Feedback Cases Inspect complete synthetic feedback cases while preserving the current filter",
+        "height": 204
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Feedback Reasons Missing details \u00b7 4 Slow or not working \u00b7 3 Hard to understand \u00b7 2 Not relevant \u00b7 2",
+        "height": 644
+      }
+    ]
+  },
+  "Operations & AI Quality": {
+    "mainClientHeight": 810,
+    "mainScrollHeight": 2167,
+    "contentHeight": 2167,
+    "plotlyCharts": 4,
+    "tables": 2,
+    "metrics": 10,
+    "overflow": [],
+    "topLevel": [
+      {
+        "index": 0,
+        "classes": "stElementContainer element-container st-emotion-cache-3pwa5w e1dhag911",
+        "testid": "stElementContainer",
+        "text": "",
+        "height": 0
+      },
+      {
+        "index": 1,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Operations & AI Quality Explore the proposed service, review, and cost measures needed for operation",
+        "height": 204
+      },
+      {
+        "index": 2,
+        "classes": "st-emotion-cache-18kf3ut e1dhag914",
+        "testid": "stLayoutWrapper",
+        "text": "Proposed Operational Metrics Illustrative data. Actual monitoring sources are pending validation. Se",
+        "height": 1872
+      }
+    ]
+  }
+}
