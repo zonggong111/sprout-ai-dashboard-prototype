@@ -124,6 +124,8 @@ The open state may temporarily replace only the visuals underneath the fixed det
 
 Use a 174–190 px left panel. The remaining width is a 12-column grid with 10–16 px gutters. Title/status area is 60–70 px high; KPI rows are 58–100 px; primary visual areas are sized proportionally to the existing chart and label requirements. Every original visual on a Main Dashboard subpage remains on that same 1440 × 810 page and is visible in Power BI **Fit to page** mode. Do not use page navigation, bookmarks or hidden states to remove an original visual from the page merely to achieve fit.
 
+Keep date-axis labels horizontal and readable at laptop fit sizes. Reduce the displayed tick-label frequency on long Entry & Journey and Operations & AI Quality axes (no more than four date labels at the tested range); for Topics & Trends, show alternate weekly labels when the selected range is dense and keep all data points in the series. Tick density is a presentation choice, not a filter or aggregation change.
+
 The Streamlit reference uses page-specific grid placement only. At narrower browser sizes it returns to vertical flow for accessibility; this responsive fallback does not alter the fixed 16:9 Power BI page contract.
 
 The Streamlit detail state uses a fixed overlay above its trigger inside the existing canvas. It does not append content or extend the page; the detail panel and its Table/Matrix retain their own fixed heights and internal scrollbars. Power BI parity is the exact Selection Pane and display-only Bookmark implementation above, using native Buttons and a native scrollable Table/Matrix.

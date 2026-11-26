@@ -28,7 +28,7 @@ PAGES = [
 def screenshot(page, name: str) -> None:
     page.locator('[data-testid="stMain"]').evaluate("node => node.scrollTo(0, 0)")
     page.wait_for_timeout(150)
-    page.screenshot(path=OUTPUT / name, full_page=False)
+    page.screenshot(path=OUTPUT / name, full_page=True)
 
 
 def report_state(page) -> dict:
@@ -37,8 +37,10 @@ def report_state(page) -> dict:
           const main=document.querySelector('[data-testid="stMain"]');
           const canvas=document.querySelector('[class*="st-key-main_page_canvas_"]');
           const rect=element=>{const r=element.getBoundingClientRect();return {
-            x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)
+            x:r.x,y:r.y,width:r.width,height:r.height
           };};
+          const canvasRect=canvas.getBoundingClientRect();
+          const mainRect=main.getBoundingClientRect();
           return {
             viewport:{width:innerWidth,height:innerHeight},
             documentHeight:document.documentElement.scrollHeight,
@@ -46,7 +48,10 @@ def report_state(page) -> dict:
             mainClientHeight:main.clientHeight,
             mainScrollHeight:main.scrollHeight,
             mainScrollTop:main.scrollTop,
+            mainWidth:main.clientWidth,
             canvas:rect(canvas),
+            canvasAspectRatio:canvasRect.width/canvasRect.height,
+            canvasWidthRatio:canvasRect.width/mainRect.width,
             canvasClientHeight:canvas.clientHeight,
             canvasScrollHeight:canvas.scrollHeight
           };
@@ -62,6 +67,19 @@ def assert_unchanged_canvas(before: dict, after: dict) -> None:
     assert after["mainScrollTop"] == before["mainScrollTop"], (before, after)
     assert after["canvas"] == before["canvas"], (before, after)
     assert after["canvasClientHeight"] == before["canvasClientHeight"], (before, after)
+
+
+def assert_horizontal_date_labels(page, chart_key: str) -> None:
+    labels = page.locator(
+        f".st-key-chart_card_{chart_key} .xtick text"
+    ).evaluate_all("elements => elements.map(element => element.getAttribute('transform') || '')")
+    assert len(labels) >= 3, (chart_key, labels)
+    angles = [
+        float(match.group(1))
+        for transform in labels
+        if (match := re.search(r"rotate\((-?\d+(?:\.\d+)?)", transform))
+    ]
+    assert all(abs(angle) <= 10 for angle in angles), (chart_key, angles)
 
 
 def open_and_close(page, trigger, *, screenshot_name: str | None = None) -> dict:
@@ -126,6 +144,9 @@ def main() -> None:
         assert baseline["viewport"] == VIEWPORT, baseline
         assert baseline["mainClientHeight"] == baseline["mainScrollHeight"] == VIEWPORT["height"], baseline
         assert baseline["documentHeight"] == VIEWPORT["height"], baseline
+        assert abs(baseline["canvasAspectRatio"] - 16 / 9) < 0.02, baseline
+        assert baseline["canvasWidthRatio"] >= 0.97, baseline
+        screenshot(page, "canvas_01_parent_portal_reach_1366x768.png")
 
         validation = page.get_by_role("button", name="Metrics awaiting source validation", exact=True)
         open_and_close(
@@ -159,13 +180,23 @@ def main() -> None:
         page.get_by_role("button", name="Close Metric traceability", exact=True).click()
 
         checked: list[str] = []
-        for page_name in PAGES[1:]:
+        for page_index, page_name in enumerate(PAGES[1:], start=2):
             page.get_by_role("button", name=re.compile(re.escape(page_name) + r"$")).click()
             expect(page.get_by_role("heading", name=page_name, exact=True)).to_be_visible()
             page.locator('[class*="st-key-report_detail_open_"]').first.wait_for()
             page.wait_for_timeout(500)
             before_page = report_state(page)
             assert_unchanged_canvas(baseline, before_page)
+            assert abs(before_page["canvasAspectRatio"] - 16 / 9) < 0.02, before_page
+            assert before_page["canvasWidthRatio"] >= 0.97, before_page
+            slug = re.sub(r"[^a-z0-9]+", "_", page_name.lower()).strip("_")
+            screenshot(page, f"canvas_{page_index:02d}_{slug}_1366x768.png")
+            if page_name == "Entry & Journey":
+                assert_horizontal_date_labels(page, "conversation_activity")
+            elif page_name == "Topics & Trends":
+                assert_horizontal_date_labels(page, "question_volume_trend")
+            elif page_name == "Operations & AI Quality":
+                assert_horizontal_date_labels(page, "technical_response_time")
             wrappers = page.locator('[class*="st-key-report_detail_open_"]')
             keys = wrappers.evaluate_all(
                 """elements => elements.map(element =>

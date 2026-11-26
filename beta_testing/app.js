@@ -216,6 +216,14 @@
   function reset(){state.age="All age groups";state.round="All rounds";state.questionId="All Question IDs";state.topic="All topics";state.subtopic="All subtopics";state.outcome="All response outcomes";state.fallbackReason="All proposed fallback reasons";state.testType="All test types";state.validation="All Judge Flags";state.failurePattern="All failure patterns";state.selections[state.page]=null;}
   function resetStageScroll(){const stage=$("report-stage"),main=document.querySelector(".report-main");stage.scrollTop=0;stage.scrollLeft=0;if(main){main.scrollTop=0;main.scrollLeft=0;}document.documentElement.scrollTop=0;document.body.scrollTop=0;window.scrollTo(0,0);}
   function render(){const info=pages[state.page];$("page-title").textContent=info.title;$("page-subtitle").textContent=info.subtitle;document.querySelectorAll(".nav-item").forEach(button=>button.classList.toggle("active",button.dataset.page===state.page));renderFilters();if(state.page==="questions")renderQuestions();else renderFailures();bindCharts();resetStageScroll();requestAnimationFrame(resetStageScroll);}
-  function fitCanvas(){const scale=Math.min(1,window.innerWidth/1440,window.innerHeight/810);$("report-stage").style.width=`${1440*scale}px`;$("report-stage").style.height=`${810*scale}px`;document.querySelector(".report-canvas").style.transform=`scale(${scale})`;resetStageScroll();requestAnimationFrame(resetStageScroll);}
-  document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{state.page=button.dataset.page;state.selections[state.page]=null;render();}));$("reset-filters").addEventListener("click",()=>{reset();render();});window.addEventListener("resize",fitCanvas);fitCanvas();render();
+  function fitCanvas(){
+    const root=document.documentElement;
+    const width=root.clientWidth||window.innerWidth;
+    const height=root.clientHeight||window.innerHeight;
+    const scale=Math.min(width/1440,height/810);
+    $("report-stage").style.width=`${1440*scale}px`;
+    $("report-stage").style.height=`${810*scale}px`;
+    document.querySelector(".report-canvas").style.transform=`scale(${scale})`;
+  }
+  document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{state.page=button.dataset.page;state.selections[state.page]=null;render();}));$("reset-filters").addEventListener("click",()=>{reset();render();});window.addEventListener("resize",fitCanvas,{passive:true});window.visualViewport?.addEventListener("resize",fitCanvas,{passive:true});new ResizeObserver(fitCanvas).observe(document.documentElement);fitCanvas();render();
 }());

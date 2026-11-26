@@ -27,7 +27,9 @@ An earlier full project test run passed **66 tests**. That is historical: `pytho
 
 The compact fixed canvas is used at desktop reference sizes. Below 1100 px width or 760 px height, the application returns to the existing vertical responsive flow so content remains accessible rather than clipped.
 
-The eight-page live audit was rerun after the requested changes at 1440 × 810. Every page remained at an 810 px main scroll height with no detected text overflow or content outside the canvas. Screenshots and `audit.json` are in `outputs/main_dashboard_fit_audit/final_after_requested_changes/`.
+The 1440 × 810 reference-size audit above is retained. The final laptop-size browser acceptance was run at 1366 × 768 after the proportional-fit correction. At that viewport the canvas rendered at **1131.6 × 636.5 px (16:9)** and used **99.8%** of the available main-region width. All eight pages kept the main region and document at 768 px high; no text overflow or content outside the canvas was detected. Full-page screenshots are in `outputs/main_dashboard_final_review/`.
+
+The longer date axes stay horizontal: Entry & Journey and Operations & AI Quality show at most four date ticks, while the Topics & Trends weekly axis shows alternate labels when needed and retains the complete plotted series. This changes tick density only, not the underlying chart data.
 
 ## Fixed-height detail panels
 
@@ -39,13 +41,13 @@ Every detail trigger across the eight pages now opens and closes a fixed-height 
 | Metric Traceability open | `outputs/main_dashboard_final_review/parent_portal_metric_traceability_open_laptop.png` |
 | Metric Traceability table scrolled internally | `outputs/main_dashboard_final_review/parent_portal_metric_traceability_scrolled_laptop.png` |
 
-The live browser acceptance test in `scripts/test_main_dashboard_detail_panels.py` passes at 1366 × 768 and opens/closes all 16 unique detail actions across the eight pages, including a representative nested “View full case.” It verifies both Parent Portal buttons, Sprout Usage source-validation, Entry & Journey Metric Traceability, panel-above-trigger placement, unchanged canvas geometry, unchanged chart inventory outside the overlay, and the absence of page-height or scroll-position changes. Metric Traceability's table scroller measured 188 px high with 385 px of content and successfully scrolled internally. At this viewport the report canvas is 675 CSS px (607 rendered px) high; the Streamlit main region remains exactly 768 px before and after each interaction.
+The live browser acceptance test in `scripts/test_main_dashboard_detail_panels.py` passes at 1366 × 768 and opens/closes all 16 unique detail actions across the eight pages, including a representative nested “View full case.” It verifies both Parent Portal buttons, Sprout Usage source-validation, Entry & Journey Metric Traceability, panel-above-trigger placement, unchanged canvas geometry, unchanged chart inventory outside the overlay, and the absence of page-height or scroll-position changes. Metric Traceability's table scroller measured 188 px high with 385 px of content and successfully scrolled internally. The canvas keeps a 1200 × 675 logical size and scales to 1131.6 × 636.5 px at this viewport; the Streamlit main region remains exactly 768 px before and after each interaction.
 
 The Power BI guide maps the same interaction to native Buttons, display-only Bookmarks, the Selection Pane, and a fixed-height native Table/Matrix with its own scrollbar. Power BI Desktop bookmark rendering remains unverified.
 
 ## Screenshot inventory
 
-The exact 1440 × 810 before/final folders contain all eight pages with matching filenames:
+The exact 1440 × 810 before/final folders contain all eight pages with matching filenames. Those captures document the earlier reference-size audit; the current laptop captures below are the final visual review after the Fit-to-Page correction and date-label adjustment.
 
 - Before: `outputs/main_dashboard_fit_audit/before/`
 - Final: `outputs/main_dashboard_fit_audit/final/`
@@ -62,6 +64,17 @@ The final audit geometry and overflow results are in `outputs/main_dashboard_fit
 | `06_feedback_overview.png` | Feedback Overview |
 | `07_explore_feedback_cases.png` | Explore Feedback Cases |
 | `08_operations_ai_quality.png` | Operations & AI Quality |
+
+Current full-page laptop screenshots, captured at 1366 × 768:
+
+- `outputs/main_dashboard_final_review/canvas_01_parent_portal_reach_1366x768.png`
+- `outputs/main_dashboard_final_review/canvas_02_sprout_usage_1366x768.png`
+- `outputs/main_dashboard_final_review/canvas_03_entry_journey_1366x768.png`
+- `outputs/main_dashboard_final_review/canvas_04_topics_trends_1366x768.png`
+- `outputs/main_dashboard_final_review/canvas_05_repeated_questions_1366x768.png`
+- `outputs/main_dashboard_final_review/canvas_06_feedback_overview_1366x768.png`
+- `outputs/main_dashboard_final_review/canvas_07_explore_feedback_cases_1366x768.png`
+- `outputs/main_dashboard_final_review/canvas_08_operations_ai_quality_1366x768.png`
 
 ## Native Power BI parity
 

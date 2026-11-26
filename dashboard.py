@@ -366,6 +366,7 @@ def engagement_trend_figure(daily: pd.DataFrame, mode: str = "Both") -> go.Figur
         legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0),
         margin=dict(l=10, r=10, t=95, b=38),
     )
+    figure.update_xaxes(tickangle=0, nticks=4, tickformat="%d %b")
     figure.update_yaxes(gridcolor="#E9EEEE", rangemode="tozero")
     return figure
 
@@ -419,7 +420,10 @@ PLOTLY_CONFIG = {
 
 def _plotly_chart(figure: go.Figure) -> None:
     """Render charts with one unobtrusive, consistent interaction toolbar."""
-    figure.update_layout(autosize=True)
+    figure.update_layout(
+        autosize=True,
+        font={"family": "Arial, Helvetica, sans-serif"},
+    )
     figure.update_xaxes(automargin=True)
     figure.update_yaxes(automargin=True)
     st.plotly_chart(figure, width="stretch", config=PLOTLY_CONFIG)
@@ -1123,7 +1127,7 @@ def render_parent_needs_page(tables: dict[str, pd.DataFrame], filters: dict[str,
             else:
                 _show_missing("Question Category data could not be loaded.")
     _section_intro(f"Parent Needs Trend by {granularity}", "How selected question categories change over time.")
-    chart, notes = st.container(key="needs_trend").columns([7, 3], gap="medium")
+    chart, notes = st.container(key="needs_trend").columns([6, 4], gap="medium")
     with chart:
         with _chart_card(
             "Question volume trend",
@@ -1159,6 +1163,12 @@ def render_parent_needs_page(tables: dict[str, pd.DataFrame], filters: dict[str,
                         hovertemplate=f"%{{x|{date_hover}}}<br>No conversation records<extra></extra>",
                     )
                 periods = sorted(pd.to_datetime(trend["period"].dropna().unique()))
+                label_periods = periods
+                if granularity == "Week" and len(periods) > 5:
+                    step = max(1, (len(periods) - 1 + 2) // 3)
+                    label_periods = periods[::step]
+                    if label_periods[-1] != periods[-1]:
+                        label_periods.append(periods[-1])
                 if granularity == "Month":
                     figure.update_xaxes(
                         tickmode="array", tickvals=periods,
@@ -1167,12 +1177,13 @@ def render_parent_needs_page(tables: dict[str, pd.DataFrame], filters: dict[str,
                     )
                 elif granularity == "Week":
                     figure.update_xaxes(
-                        tickmode="array", tickvals=periods,
-                        ticktext=[pd.Timestamp(period).strftime("%d %b") for period in periods],
+                        tickmode="array", tickvals=label_periods,
+                        ticktext=[pd.Timestamp(period).strftime("%d %b") for period in label_periods],
                         title="Week starting Monday",
                     )
                 else:
-                    figure.update_xaxes(tickformat="%d %b", title="Date")
+                    figure.update_xaxes(tickformat="%d %b", nticks=4, title="Date")
+                figure.update_xaxes(tickangle=0, automargin=True)
                 figure.update_yaxes(title="Questions", gridcolor="#E9EEEE", rangemode="tozero", dtick=1)
                 figure.update_layout(
                     height=365, legend=dict(orientation="h", y=1.02, yanchor="bottom"),
@@ -2128,6 +2139,7 @@ def render_operations_page(tables: dict[str, pd.DataFrame], filters: dict[str, o
                 legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0),
                 margin=dict(l=5, r=10, t=52, b=32),
             )
+            figure.update_xaxes(tickangle=0, nticks=4, tickformat="%d %b")
             figure.update_yaxes(gridcolor="#E9EEEE", rangemode="tozero")
             _plotly_chart(figure)
             _chart_caption("These synthetic technical request timings do not represent complete user-perceived AI response time.")
@@ -2280,6 +2292,7 @@ def main() -> None:
         """
         <style>
         :root {
+            --dashboard-font: Arial, Helvetica, sans-serif;
             --space-related: .25rem;
             --space-control: .5rem;
             --space-content: .75rem;
@@ -2291,6 +2304,11 @@ def main() -> None:
             --color-violet: #7162A6;
             --color-amber: #B97835;
             --color-critical: #984B4B;
+        }
+        html, body, [data-testid="stApp"] {
+            font-family: var(--dashboard-font);
+            text-size-adjust: 100%;
+            -webkit-text-size-adjust: 100%;
         }
         [data-testid="stAppViewContainer"] {background: #F5F7F9;}
         [data-testid="stHeader"] {background: rgba(245, 247, 249, .96);}
@@ -2656,23 +2674,26 @@ def main() -> None:
         /* Main Dashboard: 1440 × 810 Fit-to-Page reference layout.
            Existing visuals and interactions are preserved; only their boxes move or resize. */
         [data-testid="stAppViewContainer"]:has(.st-key-main_report_header) .block-container {
-            padding: 1.55rem .75rem .2rem; max-width: 1440px;
+            width: 100%; max-width: none; padding: 1.55rem 0 .2rem;
+        }
+        [data-testid="stApp"]:has(.st-key-main_report_header) section[data-testid="stSidebar"] {
+            width: 232px !important; min-width: 232px !important; max-width: 232px !important;
+            flex: 0 0 232px !important;
+        }
+        [data-testid="stApp"]:has(.st-key-main_report_header) section[data-testid="stSidebar"] > div {
+            width: 232px !important;
         }
         @media (min-width: 900px) {
             [data-testid="stAppViewContainer"]:has(.st-key-main_report_header) {
                 --main-report-fit: min(
-                        calc((100vh - 40px) / 810px),
-                    calc((100vw - 264px) / 1200px),
-                    1
+                    calc((100vh - 40px) / 772px),
+                    calc((100vw - 232px) / 1200px)
                 );
             }
             [data-testid="stAppViewContainer"]:has(.st-key-main_report_header)
             .block-container > [data-testid="stVerticalBlock"] {
-                width: 1200px;
-                zoom: 1;
-                transform: scale(var(--main-report-fit));
-                transform-origin: top left;
-                margin-bottom: calc((var(--main-report-fit) - 1) * 100vh) !important;
+                width: 1200px; max-width: none !important;
+                zoom: var(--main-report-fit);
             }
         }
         [data-testid="stApp"]:has(.st-key-main_report_header) header[data-testid="stHeader"] {
