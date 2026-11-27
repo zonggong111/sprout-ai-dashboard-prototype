@@ -8,6 +8,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+from report_navigation import navigate_report
+
 
 ROOT = Path(__file__).resolve().parents[1]
 URL = "http://localhost:8503/?section=main"
@@ -152,13 +154,12 @@ def run_profile(browser, profile: dict) -> list[dict]:
     page = context.new_page()
     page.set_default_timeout(30_000)
     page.goto(URL, wait_until="domcontentloaded")
-    expect(page.get_by_role("heading", name=PAGES[0], exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Portal Reach & Engagement", exact=True)).to_be_visible()
     results: list[dict] = []
 
     for index, page_name in enumerate(PAGES):
         if index:
-            page.get_by_role("button", name=re.compile(re.escape(page_name) + r"$")).click()
-            expect(page.get_by_role("heading", name=page_name, exact=True)).to_be_visible()
+            navigate_report(page, page_name)
         page.wait_for_timeout(300)
         if page_name == PAGES[0]:
             page.locator(
@@ -209,7 +210,7 @@ def run_resize_smoke(browser) -> list[dict]:
     page = browser.new_page(viewport={"width": 1366, "height": 768})
     page.set_default_timeout(30_000)
     page.goto(URL, wait_until="domcontentloaded")
-    expect(page.get_by_role("heading", name=PAGES[0], exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Portal Reach & Engagement", exact=True)).to_be_visible()
     page.locator(
         '[class*="st-key-main_page_canvas_"] [data-testid="stPlotlyChart"]'
     ).first.wait_for()

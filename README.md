@@ -28,7 +28,7 @@ On Windows, activate the environment with `.venv\Scripts\activate`.
 - `beta_testing/` contains the synthetic two-page, Power BI-first Beta Analytics proposal: Parent Needs & Answerability, and Agent Performance & Failure Insights.
 - `BETA_SOURCE_SCHEMA_AUDIT.md`, `BETA_METRIC_DEFINITIONS.md`, `BETA_POWERBI_DATA_MODEL.md`, `BETA_ANALYTICS_POWERBI_BUILD_GUIDE.md` and `BETA_POWERBI_COMPONENT_PARITY_AUDIT.md` document the source audit and native Power BI implementation contract.
 - `BETA_ANALYTICS_POWERBI_BUILD_GUIDE.md` specifies the proposed model, measures, native visuals, coordinates and interactions for rebuilding the proposal in Power BI.
-- `MAIN_DASHBOARD_POWERBI_BUILD_SPEC.md` inventories all eight Main Dashboard pages and maps their unchanged metrics and interactions to native Power BI visuals.
+- `MAIN_DASHBOARD_POWERBI_BUILD_SPEC.md` inventories the original eight analytical groups and maps them into five integrated Main Dashboard pages with native Power BI visuals and interactions.
 - `src/feedback_analysis.py` provides the dashboard's feedback transformations.
 - `outputs/tables/` contains only the synthetic CSV tables read by the Main Dashboard.
 - The Beta Analytics browser proposal uses synthetic question/evaluation examples only. Failure-only workbook aggregates are documented separately and are neither displayed nor linked to synthetic cases.

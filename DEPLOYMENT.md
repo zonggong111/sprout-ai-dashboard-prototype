@@ -15,7 +15,7 @@
 2. In Streamlit Community Cloud, create an app from that repository and branch.
 3. Set the entry point to `dashboard.py` and choose Python 3.13 in advanced
    settings.
-4. Deploy and verify the three dashboard tabs and the synthetic-data warning.
+4. Deploy and verify the five Main Dashboard pages, both Beta Analytics pages and the synthetic-data warning.
 
 The local equivalent is:
 

@@ -1,137 +1,59 @@
-# Main Dashboard — Native Power BI Build Specification
+# Main Dashboard Power BI build guide
 
-Validation date: **24 November 2026**
+The report has five Page Navigator destinations. Related chart groups are now simultaneously visible within each page. MAIN_DASHBOARD_ANALYTICAL_LAYOUT.md specifies the integrated layout and supersedes the former primary bookmark-view arrangement. The inventory below retains original group names solely to trace the original visual definitions.
 
-This specification maps the existing Main Dashboard to native Power BI components. It is a presentation and interaction contract only: the Streamlit transformations, source fields, metric definitions, numerators, denominators, aggregation rules, date logic and analytical scope remain unchanged.
+## Visual inventory
 
-## 1. Page inventory
+| Original page | Original visuals and metrics | New destination and position | Source | Native Power BI visual |
+|---|---|---|---|---|
+| Parent Portal Reach | Unique portal users, first-time users, returning users, page views, average engagement per session | Portal Reach & Engagement, top cards | Cleaned GA events | Card |
+| Parent Portal Reach | Usage trend, new versus returning | Portal Reach & Engagement, primary left | Cleaned GA events | Line chart, two-row Matrix with data bars |
+| Parent Portal Reach | Weekday/hour heatmap and hourly trend | Portal Reach & Engagement, primary right | SGT hour and weekday derived from GA page views | Matrix with background formatting, Column chart in alternate bookmark |
+| Parent Portal Reach | CTA and journey actions, resource-card clicks by pillar | Portal Reach & Engagement, lower row | Explicit GA action events and content pillar | Bar charts |
+| Sprout Usage | Unique users, conversations, messages, messages per user and session | Sprout Usage & Journey, upper KPI strip | Cleaned conversations and GA event context as defined by the existing measures | Cards |
+| Sprout Usage | Input type and conversation intensity | Sprout Usage & Journey, upper supporting band | GA message events and cleaned conversations respectively | Column charts |
+| Sprout Usage | Conditional language and response-quality/feedback signal visuals and proposed-metric definitions | Sprout Usage & Journey, supporting detail, when source fields are available | Cleaned conversations and existing synthetic signal exports | Bar/Line/Column charts and Table |
+| Entry & Journey | Parent Portal to Sprout funnel, conversion cards and activity cards | Sprout Usage & Journey, lower left and conversion strip | GA distinct users for funnel. Daily engagement export for overall cards. Route-bearing GA sessions for route-filtered conversion. | Funnel and Cards |
+| Entry & Journey | Conversation activity and summary, entry-point performance and summary | Sprout Usage & Journey, lower centre and right | Daily engagement, route-bearing GA events and entry effectiveness export | Line chart, clustered Bar chart, Tables |
+| Topics & Trends | Topic distribution, question volume trend and trend summary | Parent Needs, left analysis column | Cleaned conversations and topic export | Bar chart, Line chart and Table |
+| Topics & Trends | Illustrative reviewed issues, feature interest and question evidence | Parent Needs, supporting detail | Feedback reason matrix, feature interest export, cleaned conversations | Matrix and Tables |
+| Repeated Questions | Cluster count, similar variants, largest cluster, frequency chart, review, representative question and example phrasings | Parent Needs, right chart and evidence column | Repeated-question cluster export | Cards, ranked Bar chart and Tables |
+| Feedback Overview | Total, positive, negative, general and negative share, submitted feedback mix | Feedback & Quality, left analysis column | GA submission types and existing feedback overview export | Cards, Column chart |
+| Feedback Overview | Negative reasons and counts | Feedback & Quality, left lower chart | Separate conversation feedback export | Ranked Bar chart |
+| Explore Feedback Cases | Reason, question category, matching cases, full question, response, comment and identifiers | Feedback & Quality, right evidence column and case drillthrough | Feedback submissions and reason/category export | Slicers, Table, native Drillthrough and Back button |
+| Explore Feedback Cases | Advanced reason/category matrix | Feedback & Quality, supporting detail | Feedback reason matrix export | Matrix with background formatting |
+| Operations & AI Quality | Availability, API errors, P95, technical response time, alert counts, supporting Average and P50 | Operations & AI Quality, left column and supporting detail | Existing provisional operational and latency measures over synthetic conversations | Cards, Line chart, Bar chart |
+| Operations & AI Quality | Judge flags, review coverage, human-reviewed conversations, evaluation and review activity | Operations & AI Quality, right upper | Existing synthetic review measures | Cards, clustered Column chart |
+| Operations & AI Quality | Total tokens, estimated cost, input/output token breakdown and processing assumptions | Operations & AI Quality, right lower | Existing synthetic token and cost measures | Cards, clustered Column chart and Table |
+| All applicable original views | Metric Traceability and source validation notes | Lower fixed Traceability region or supporting detail view | Existing metric traceability mapping and definitions | Table or Matrix with internal scrolling |
 
-| Page | Existing analytical scope | Native Power BI implementation |
-|---|---|---|
-| Parent Portal Reach | Reach KPIs, usage trend, new/returning mix, weekday-hour activity, tracked actions and resource pillars | Cards, Line chart, 100% stacked bar or two-row Matrix with data bars, Matrix conditional formatting, ranked Bar charts |
-| Sprout Usage | Input method, conversation intensity, language where available, response-quality and feedback signals | Cards, Bar charts, Line/Column charts, Matrix and validation Table |
-| Entry & Journey | Portal-to-Sprout funnel, conversion/activity KPIs, conversation trend and entry-point performance | Funnel, Cards, Line chart, clustered Bar chart and summary Table |
-| Topics & Trends | Ranked parent topics, selected-topic summaries and time-grain trend | Bar chart, Cards/Matrix, Line chart and slicers |
-| Repeated Questions | Ranked repeated-question clusters and full example evidence | Bar chart, Matrix/Table with expandable hierarchy, native drillthrough by cluster ID |
-| Feedback Overview | Feedback KPIs, positive/negative/general balance and negative-reason distribution | Cards, Donut or 100% stacked bar for mutually exclusive rating labels, ranked Bar chart and Table |
-| Explore Feedback Cases | Reason/topic selection and complete question, response and feedback evidence | Slicers, Table/Matrix and native CaseID drillthrough; no modal or custom visual |
-| Operations & AI Quality | Service reliability, latency, alerts, automated flags, human review, token use and illustrative cost | Cards, Line chart, ranked Bar chart, clustered Column charts, Matrix and assumptions Table |
+## Edit Interactions matrix
 
-All eight page names and navigation positions are retained.
+Filter means recompute in the new context. All unlisted visual-to-visual pairs use **None**. The prototype does not require cross-highlighting.
 
-## 2. Shared 16:9 design system
+| Page | Selection | Filter or navigation target | Independent visuals |
+|---|---|---|---|
+| Portal Reach & Engagement | Period slicer or usage trend date point | Date-scoped reach, audience, heatmap and action measures | Heatmap cells and action categories do not filter unrelated event classes. Keep distinct counts in their original grain. |
+| Sprout Usage & Journey | Period and grain | Compatible Usage and Journey visuals | Usage inputs are GA messages. Conversation intensity is at conversation grain. |
+| Sprout Usage & Journey | Entry route | Route-bearing conversion counts and entry-point summary | Portal funnel, daily activity trend and activity cards retain their original populations. |
+| Parent Needs | Topic | Question trend, topic evidence and recurring clusters where the exact topic key matches | Feature interest and other summaries retain their own grain. No claim of confirmed knowledge gaps. |
+| Parent Needs | Cluster | Cluster review and exact example phrases | Topic totals and question trends remain at question grain. |
+| Feedback & Quality | Feedback type | Rating context and negative reason section visibility | GA feedback submission counts and the separate negative-reason denominator remain independent. |
+| Feedback & Quality | Negative reason and topic | Cases at feedback-submission grain. Use a reason-to-case bridge with distinct case counts. | Positive/general ratings have no case evidence in the negative-only export. |
+| Feedback & Quality | Case | Drillthrough using Feedback ID or validated unique CaseID, with Keep all filters enabled | Rating and reason totals retain their own report context. |
+| Operations & AI Quality | Period and grain | Compatible operational trends and cards | Keep alerts, latency, review and token populations separate. |
 
-- Reference page: 1440 × 810 px, `#F5F7F9` canvas.
-- Navigation/filter panel: 174–190 px, dark navy `#18364F`.
-- Active navigation: `#31536D` fill with `#F2C94C` left rule.
-- Visuals: white fill, 1 px `#D8E1E7` border, square corners, no shadow.
-- Typography: Segoe UI; page title 26–28 px; visual title 14–16 px; table 11–13 px.
-- Palette: navy `#24476A`, teal `#238F8A`, blue `#5F83A4`, violet `#7162A6`, warning `#D49A35`, critical `#984B4B`.
-- KPI Cards use a 3 px teal top rule. Status-specific cards may use blue, amber or red only when the existing metric semantics justify it.
-- Keep the synthetic/prototype notice visible. Use the yellow reset button with a page Bookmark in Power BI.
+The reason bar and case Table are visible together. In Power BI use a linked Reason slicer and case Table in the right evidence region. Use a native Drillthrough action from a reason or a case visual when navigating to a different report page.
 
-## 3. Shared fields, measures and filters
+## Selection Pane, bookmarks and reset
 
-The existing global Period, Selected Dates, Time Granularity and Environment controls retain their current semantics. Implement them as native slicers. The date preset is a disconnected parameter or calculation group that resolves to the same date range as the Streamlit implementation. Day/Week/Month is a field parameter or calculation group and must not change the underlying measure definitions.
+1. Create five custom 1440 × 810 pages, one per destination. Keep page navigation outside the content grid in the Streamlit preview. Use Power BI Fit to page.
+2. On each merged page group the main visual sets in the Selection Pane. Name them Usage and Journey, Topic Trends and Recurring Questions, or Overview and Cases. Allocate separate non-overlapping regions beneath the shared report header and slicers; keep both sets visible.
+3. Keep Usage and Journey, Topic and Recurring Questions, and Feedback analysis and Cases visible simultaneously. Use Display-only bookmarks solely for supplementary technical details. Keep Data off for display-only bookmarks.
+4. In the traceability state, reserve the lower 320 logical pixels of the detail body for a Table visual. Keep its location constant. Use a dedicated Traceability visibility group with the back action and let the Table scroll internally. The overview and traceability groups use separate display states, so chart geometry stays intact and no detail overlays a chart.
+5. For extensive cases and supporting detail, use hidden native drillthrough pages with Back navigation. Preserve existing fields, word-wrap long question and response fields, and leave Table or Matrix scrolling internal.
+6. Implement Clear All Filters with a separate reset bookmark using Data on and Display off. Configure saved defaults for date, grain and page-specific slicers. The layout bookmarks retain Data off.
 
-Metric ownership and current status are defined in `src/metric_traceability.py`. Preserve every listed metric ID and status. Do not substitute device category for access channel, infer scroll depth, reinterpret Judge flags as confirmed failures, or present illustrative operating cost as actual expenditure.
+## Validation boundary
 
-## 4. Page visual mapping and fields
-
-### Parent Portal Reach
-
-- Cards: Unique PP users, First-time users, Returning users, Page views, Average engagement per session.
-- Line chart: Date grain on X; distinct users and page views as measures.
-- Audience mix: first-login classification with distinct user count and share.
-- Weekday × hour Matrix: weekday rows, SGT hour columns, page-view count and conditional background colour.
-- Ranked Bar charts: explicit action-event count; resource-card clicks grouped by content pillar.
-
-### Sprout Usage
-
-- Cards retain the current distinct-user, message, conversation and intensity measures.
-- Bar/Matrix views use the existing input-type, turn-depth, follow-up and language fields.
-- Response-quality signals retain separate fallback, unsuccessful and guardrail flags.
-- Submitted ratings remain separate from operational or evaluation outcomes.
-
-### Entry & Journey
-
-- Native Funnel: Parent Portal users → entered Sprout → sent a user message, using distinct users at every stage.
-- Conversion Cards: Entered Sprout AI, Conversations Started and Conversion Rate.
-- Activity Cards: Messages Sent and Messages per Conversation.
-- Line chart: started conversations and user messages by selected time grain.
-- Clustered Bar: entered sessions and started conversations by entry point; show activation rate in tooltip/table.
-
-### Topics & Trends
-
-- Ranked Bar: question count by existing topic/category.
-- Supporting summaries retain the current selected-category logic.
-- Line chart: question volume by selected time grain and existing category selection.
-- Category and time-grain selections filter only analytically related topic visuals.
-
-### Repeated Questions
-
-- Ranked Bar: cluster size by representative repeated-question cluster.
-- Matrix/Table: category, representative wording, count and example phrasings.
-- Use a native cluster-ID drillthrough for complete evidence. The same-page ranked list remains visible.
-
-### Feedback Overview
-
-- Cards: current feedback totals and negative-share definitions.
-- Donut/100% stacked bar: positive, negative and general labels only because these are mutually exclusive recorded rating types.
-- Ranked Bar: negative feedback reason count. Reasons may overlap; do not use them as a donut distribution.
-- Supporting Table preserves the existing reason denominator and separate conversation/backend population notice.
-
-### Explore Feedback Cases
-
-- Slicers: existing feedback reason, topic/category and written-feedback state.
-- Table/Matrix: complete synthetic case evidence, including question, response, selected reasons and recorded feedback.
-- Native CaseID drillthrough replaces web-only expansion in Power BI. Do not use a pop-up or third-party visual.
-
-### Operations & AI Quality
-
-- Cards: System Availability, API Error Rate and P95 Response Time.
-- Line chart: P95, average and P50 technical response time by selected grain.
-- Ranked Bar: Critical and Warning alert counts.
-- Cards and clustered Column chart: LLM Judge flags and human-review activity remain distinct.
-- Cards and clustered Column chart: input/output token usage and illustrative estimated cost.
-- Assumptions/definitions remain a native Table or collapsible Power BI bookmark panel.
-
-## 5. Interaction configuration
-
-1. Global date, grain and environment slicers filter all eligible visuals using the existing semantics.
-2. Ranked category charts filter only the related analysis and evidence Table; set **Edit interactions → Filter**, not Highlight, where exact case reconciliation is required.
-3. Do not automatically cross-filter statistically unrelated operational, feedback and usage populations.
-4. Reset is a native Button assigned to a page Bookmark with Data on and Display off.
-5. Use synced slicers only for the shared Period, Date, Grain and Environment fields.
-6. Use native Drillthrough for CaseID or cluster detail; same-page evidence remains visible where it exists in Streamlit.
-7. Validate Matrix-cell filtering in Power BI Desktop. If it cannot reliably resolve the intended case population, use an adjacent native slicer or ranked Bar chart.
-8. For Metric Traceability, cluster examples and other long details, use a native open/close Bookmark pair. Reserve a fixed detail slot in the upper part of the report canvas, above every trigger row; never append the table below the report. On the 1440 × 810 page, place the Table/Matrix at X=206, Y=110, W=1218, H=220. Keep each trigger in its existing row below the panel. Enable the native visual's internal vertical scrollbar and word wrap. The open bookmark shows the detail group and temporarily hides only the visual group underneath that fixed slot; the close bookmark restores those visuals. Original measures, columns, filters, and chart definitions remain in the model and closed state.
-
-### Fixed detail bookmarks — exact implementation
-
-For each page/detail type, create two display-only bookmarks and assign them to native buttons:
-
-1. In **View → Selection**, group only the visuals occupying the fixed detail slot as `Detail slot visuals`, the detail Table/Matrix as `Detail panel`, and the close button as `Detail close`.
-2. `Detail Closed`: show `Detail slot visuals`; hide `Detail panel` and `Detail close`.
-3. `Detail Open`: hide only `Detail slot visuals`; show `Detail panel` and `Detail close`. Keep the regular report header, slicers, unrelated visuals and trigger visible.
-4. For both bookmarks, turn **Data off**, keep **Display on**, and use **Selected visuals** after selecting the three groups. This preserves current filters and selections.
-5. Place the detail Table/Matrix at **X=206, Y=110, W=1218, H=220**. Leave every existing trigger row below it. Use a fixed visual size; enable the visual's vertical scrollbar, wrap headers and values, and turn off automatic column-width sizing.
-6. Assign each existing detail trigger to `Detail Open` and the close/back button to `Detail Closed`. Do not create a page-level scroll area, tooltip, expander, or a new page for these same-page details.
-
-The open state may temporarily replace only the visuals underneath the fixed detail slot in the same canvas. It must not move the report page boundary or change slicer state. Closing the panel restores the exact original chart layout.
-
-## 6. Geometry
-
-Use a 174–190 px left panel. The remaining width is a 12-column grid with 10–16 px gutters. Title/status area is 60–70 px high; KPI rows are 58–100 px; primary visual areas are sized proportionally to the existing chart and label requirements. Every original visual on a Main Dashboard subpage remains on that same 1440 × 810 page and is visible in Power BI **Fit to page** mode. Do not use page navigation, bookmarks or hidden states to remove an original visual from the page merely to achieve fit.
-
-Keep date-axis labels horizontal and readable at laptop fit sizes. Reduce the displayed tick-label frequency on long Entry & Journey and Operations & AI Quality axes (no more than four date labels at the tested range); for Topics & Trends, show alternate weekly labels when the selected range is dense and keep all data points in the series. Tick density is a presentation choice, not a filter or aggregation change.
-
-The Streamlit reference uses page-specific grid placement only. At narrower browser sizes it returns to vertical flow for accessibility; this responsive fallback does not alter the fixed 16:9 Power BI page contract.
-
-The Streamlit detail state uses a fixed overlay above its trigger inside the existing canvas. It does not append content or extend the page; the detail panel and its Table/Matrix retain their own fixed heights and internal scrollbars. Power BI parity is the exact Selection Pane and display-only Bookmark implementation above, using native Buttons and a native scrollable Table/Matrix.
-
-## 7. Compatibility and validation status
-
-Browser validation confirms the Streamlit implementation, navigation, filters and unchanged metric output. Power BI Desktop is not installed in this environment, so relationship ambiguity, Edit Interactions, bookmark state, drillthrough behaviour, keyboard order and Fit-to-page rendering still require Desktop acceptance testing.
-
-No Plotly hover behaviour, Streamlit expander, HTML styling or browser state is a required report feature. Each has a native target above.
+The Streamlit prototype implements these view states locally using standard report buttons, filters and fixed content areas. Preview testing in Chrome on macOS cannot establish native Power BI Desktop or Windows Chrome/Edge behavior. Validate those separately before deployment.

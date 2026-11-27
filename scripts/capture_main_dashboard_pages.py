@@ -9,6 +9,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+from report_navigation import navigate_report
+
 
 ROOT = Path(__file__).resolve().parents[1]
 URL = os.environ.get("SPROUT_DASHBOARD_URL", "http://localhost:8503/?section=main")
@@ -39,7 +41,7 @@ def main() -> None:
         page = browser.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
         page.set_default_timeout(30_000)
         page.goto(URL, wait_until="domcontentloaded")
-        expect(page.get_by_role("heading", name=PAGES[0], exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name="Portal Reach & Engagement", exact=True)).to_be_visible()
         metric_inventory: dict[str, list[dict[str, str]]] = {}
 
         if PHASE == "after":
@@ -56,8 +58,10 @@ def main() -> None:
 
         for index, name in enumerate(PAGES, start=1):
             if index > 1:
-                page.get_by_role("button", name=re.compile(re.escape(name) + "$"), exact=False).click()
-                expect(page.get_by_role("heading", name=name, exact=True)).to_be_visible()
+                navigate_report(page, name)
+            expect(page.get_by_test_id("stMetricValue")).to_have_count(
+                [5, 5, 5, 0, 3, 5, 0, 8][index - 1]
+            )
             page.locator('[data-testid="stMain"]').evaluate("node => node.scrollTo(0, 0)")
             page.wait_for_timeout(350)
             page.screenshot(path=OUTPUT / f"{index:02d}_{slug(name)}.png", full_page=False)

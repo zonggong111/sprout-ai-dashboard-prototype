@@ -9,6 +9,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+from report_navigation import navigate_report
+
 
 ROOT = Path(__file__).resolve().parents[1]
 URL = os.environ.get("SPROUT_DASHBOARD_URL", "http://localhost:8503/?section=main")
@@ -45,12 +47,11 @@ def main() -> None:
         )
         page.set_default_timeout(30_000)
         page.goto(URL, wait_until="domcontentloaded")
-        expect(page.get_by_role("heading", name=PAGES[0], exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name="Portal Reach & Engagement", exact=True)).to_be_visible()
 
         for index, name in enumerate(PAGES, start=1):
             if index > 1:
-                page.get_by_role("button", name=re.compile(re.escape(name) + "$"), exact=False).click()
-                expect(page.get_by_role("heading", name=name, exact=True)).to_be_visible()
+                navigate_report(page, name)
             rendered_charts = page.locator('[data-testid="stPlotlyChart"]:visible:has(.main-svg)')
             expect(rendered_charts).to_have_count(VISIBLE_CHARTS[index - 1], timeout=30_000)
             page.locator('[data-testid="stMain"]').evaluate("node => node.scrollTo(0,0)")

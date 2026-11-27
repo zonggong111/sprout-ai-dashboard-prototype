@@ -109,8 +109,8 @@ def main() -> None:
         page.screenshot(path=OUTPUT, full_page=False)
 
         page.get_by_role("button", name=re.compile("Main Dashboard")).click()
-        page.get_by_role("button", name=re.compile("Parent Portal Reach")).wait_for()
-        assert page.get_by_role("button", name=re.compile("Sprout Usage")).is_visible()
+        page.get_by_role("button", name=re.compile("Portal Reach & Engagement")).wait_for()
+        assert page.get_by_role("button", name=re.compile("Sprout Usage & Journey")).is_visible()
 
         page.get_by_role("button", name=re.compile("Beta Testing")).click()
         page.get_by_text("Two-page synthetic analytics visual proposal").wait_for()

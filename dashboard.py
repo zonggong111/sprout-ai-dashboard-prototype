@@ -7,6 +7,7 @@ import hashlib
 import os
 import re
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date
 from pathlib import Path
 
@@ -119,6 +120,26 @@ PAGES = {
         "group": "OPERATIONS",
         "purpose": "Explore the proposed service, review, and cost measures needed for operational oversight.",
     },
+}
+
+# Page Navigator labels map to the existing, independently sourced visual groups.
+REPORT_PAGES = {
+    "Portal Reach & Engagement": {"Reach & Engagement": "Parent Portal Reach"},
+    "Sprout Usage & Journey": {"Usage": "Sprout Usage", "Journey": "Entry & Journey"},
+    "Parent Needs": {"Topic Trends": "Topics & Trends", "Recurring Questions": "Repeated Questions"},
+    "Feedback & Quality": {"Overview": "Feedback Overview", "Cases": "Explore Feedback Cases"},
+    "Operations & AI Quality": {"Operations": "Operations & AI Quality"},
+}
+REPORT_FOR_VIEW = {
+    view: title for title, views in REPORT_PAGES.items() for view in views.values()
+}
+_integrated_page = ContextVar("integrated_main_page", default=False)
+_visual_key = ContextVar("main_visual_key", default="")
+INTEGRATED_HEIGHTS = {
+    "question_input_types": 100, "conversation_intensity": 100,
+    "journey_funnel": 320, "conversation_activity": 165, "entry_performance": 165,
+    "topic_distribution": 200, "question_volume_trend": 200,
+    "repeated_clusters": 300, "feedback_balance": 235, "feedback_reasons": 255,
 }
 
 OUTPUT_FILES = {
@@ -418,7 +439,25 @@ PLOTLY_CONFIG = {
 }
 
 
-def _plotly_chart(figure: go.Figure) -> None:
+def _apply_chart_category(chart_key: str, target_key: str, axis: str) -> None:
+    chart_state = st.session_state.get(chart_key)
+    if chart_state is None:
+        return
+    points = chart_state.selection.points
+    if points:
+        value = points[-1].get(axis)
+        if axis == "customdata" and isinstance(value, (list, tuple)):
+            value = value[0]
+        if value is not None:
+            st.session_state[target_key] = value
+            _set_report_detail(None)
+            if target_key == "explorer_reason":
+                st.session_state["explorer_category"] = None
+
+
+def _plotly_chart(
+    figure: go.Figure, *, selection_key: str | None = None, category_axis: str = "y",
+) -> None:
     """Render charts with one unobtrusive, consistent interaction toolbar."""
     figure.update_layout(
         autosize=True,
@@ -426,32 +465,69 @@ def _plotly_chart(figure: go.Figure) -> None:
     )
     figure.update_xaxes(automargin=True)
     figure.update_yaxes(automargin=True)
-    st.plotly_chart(figure, width="stretch", config=PLOTLY_CONFIG)
+    if _integrated_page.get():
+        height = INTEGRATED_HEIGHTS.get(_visual_key.get())
+        if height:
+            figure.update_layout(height=height, font_size=11)
+            if _visual_key.get() in {"question_input_types", "conversation_intensity"}:
+                figure.update_layout(margin_t=5, margin_b=38)
+                figure.update_xaxes(title_standoff=7, title_font_size=10, tickfont_size=10)
+            if _visual_key.get() == "conversation_activity":
+                figure.update_layout(title_text="", margin_t=40, margin_b=32)
+            if _visual_key.get() == "question_volume_trend":
+                figure.update_layout(margin_t=50, legend_font_size=10)
+                figure.update_yaxes(dtick=None, nticks=4)
+            if _visual_key.get() == "topic_distribution":
+                figure.update_yaxes(tickmode="array", tickvals=list(figure.data[0].y), tickfont_size=10)
+            if _visual_key.get() == "repeated_clusters":
+                figure.update_yaxes(tickfont_size=10)
+    if selection_key is None:
+        st.plotly_chart(figure, width="stretch", config=PLOTLY_CONFIG)
+        return
+    chart_key = f"chart_{selection_key}_{st.session_state.get('chart_reset', 0)}"
+    figure.update_layout(clickmode="event+select")
+    st.plotly_chart(
+        figure, key=chart_key, width="stretch", config=PLOTLY_CONFIG,
+        selection_mode="points",
+        on_select=lambda: _apply_chart_category(chart_key, selection_key, category_axis),
+    )
 
 
 def _chart_heading(title: str, subtitle: str = "") -> None:
     """Keep a chart title and its explanation visually attached."""
-    explanation = f'<div class="chart-subtitle">{html.escape(subtitle)}</div>' if subtitle else ""
+    explanation = f'<div class="chart-subtitle">{html.escape(subtitle)}</div>' if subtitle and not _integrated_page.get() else ""
     st.html(f'<div class="chart-heading"><h4 class="chart-title">{html.escape(title)}</h4>{explanation}</div>')
 
 
 def _chart_caption(text: str) -> None:
     """Render a readable card footer that remains inside its card boundary."""
-    st.caption(text)
+    if not _integrated_page.get():
+        st.caption(text)
 
 
 @contextmanager
 def _chart_card(title: str, subtitle: str = "", *, key: str):
     """Provide one flexible title / visual / caption card structure."""
+    if _integrated_page.get():
+        title = {
+            "conversation_activity": "Conversation activity trend · all routes",
+            "journey_funnel": "User engagement funnel · all routes",
+            "repeated_clusters": "Largest repeated-question clusters · all dates",
+        }.get(key, title)
     with st.container(border=True, key=f"chart_card_{key}"):
         _chart_heading(title, subtitle)
-        yield
+        token = _visual_key.set(key)
+        try:
+            yield
+        finally:
+            _visual_key.reset(token)
 
 
 @contextmanager
 def _summary_card(title: str, *, key: str):
     """Use the shared card shell while preserving summary-card hierarchy."""
-    with st.container(border=True, key=f"chart_card_{key}"):
+    height = 55 if _integrated_page.get() and key in {"conversation_activity_summary", "entry_summary", "question_trend_summary"} else "content"
+    with st.container(border=True, height=height, key=f"chart_card_{key}"):
         _summary_heading(title)
         yield
 
@@ -497,6 +573,8 @@ def _render_audience_mix(mix: pd.DataFrame) -> None:
 
 
 def _section_intro(title: str, description: str = "") -> None:
+    if _integrated_page.get():
+        return
     st.markdown(f"### {title}")
     if description:
         st.html(f'<div class="section-description">{html.escape(description)}</div>')
@@ -511,9 +589,12 @@ def _set_report_detail(detail: tuple[str, str] | None) -> None:
     st.session_state["main_report_detail"] = detail
 
 
+_detail_destination = ContextVar("main_report_detail_destination", default=None)
+
+
 @contextmanager
 def report_detail(label: str, *, identity: str = "", height: int = 220):
-    """Show detail in a fixed overlay above its trigger without extending the report."""
+    """Render one fixed detail view in the report body."""
     detail = (label, identity)
     button_key = hashlib.sha256(repr(detail).encode()).hexdigest()[:16]
     is_open = st.session_state.get("main_report_detail") == detail
@@ -523,10 +604,9 @@ def report_detail(label: str, *, identity: str = "", height: int = 220):
             key=f"report_detail_open_{button_key}", width="stretch",
             on_click=_toggle_report_detail, args=(detail,),
         )
-        if is_open:
-            with st.container(
-                height=height, border=True, key=f"report_detail_panel_{button_key}",
-            ):
+        destination = _detail_destination.get()
+        if is_open and destination is not None:
+            with destination:
                 yield True
         else:
             yield False
@@ -534,7 +614,8 @@ def report_detail(label: str, *, identity: str = "", height: int = 220):
 
 def render_metric_traceability(page: str) -> None:
     """Expose a compact audit trail from business metric to dashboard visual."""
-    mapping = metric_traceability(page)
+    views = REPORT_PAGES[REPORT_FOR_VIEW[page]].values() if _integrated_page.get() else [page]
+    mapping = pd.concat([metric_traceability(view) for view in views], ignore_index=True).drop_duplicates()
     if mapping.empty:
         return
     with report_detail("Metric traceability") as opened:
@@ -572,6 +653,13 @@ def _reset_global_filters() -> None:
     # interaction, leaving the visible control and calculated grain out of sync.
     st.session_state["global_period"] = "Last 90 available days"
     st.session_state["global_granularity"] = "Week"
+    st.session_state["chart_reset"] = st.session_state.get("chart_reset", 0) + 1
+    st.session_state["needs_trend_topic"] = "Top 3 topics"
+    st.session_state["engagement_entry_points"] = []
+    st.session_state["repeated_selected"] = "All clusters"
+    for key in ("feedback_selected", "entry_chart_label", "portal_chart_period",
+                "explorer_reason", "explorer_category"):
+        st.session_state.pop(key, None)
     for key in ["global_custom_dates", "global_environment"]:
         st.session_state.pop(key, None)
 
@@ -580,7 +668,7 @@ def render_report_header(
     page: str, tables: dict[str, pd.DataFrame], subpage: str | None = None,
 ) -> dict[str, object]:
     """Render the shared report heading and return one consistent filter contract."""
-    st.title(page)
+    st.title(REPORT_FOR_VIEW[page])
     st.caption(PAGES[page]["purpose"])
     st.markdown(
         '<span class="demo-indicator">SYNTHETIC / PROTOTYPE DATA — DEMONSTRATION ONLY</span>',
@@ -588,6 +676,19 @@ def render_report_header(
     )
 
     bounds = _available_date_bounds(tables)
+    period_point = st.session_state.pop("portal_chart_period", None)
+    if period_point and bounds:
+        timestamp = pd.to_datetime(period_point, errors="coerce")
+        if pd.notna(timestamp):
+            grain = st.session_state.get("global_granularity", "Week")
+            start = timestamp.date()
+            end = (timestamp + pd.offsets.MonthEnd(0)).date() if grain == "Month" else (
+                timestamp + pd.Timedelta(days=6 if grain == "Week" else 0)
+            ).date()
+            start, end = max(start, bounds[0]), min(end, bounds[1])
+            if start <= end:
+                st.session_state["global_period"] = "Custom"
+                st.session_state["global_custom_dates"] = (start, end)
     environments = _values(
         [tables.get("cleaned_ga_events", pd.DataFrame()),
          tables.get("cleaned_conversations", pd.DataFrame())],
@@ -700,15 +801,13 @@ def render_sidebar_navigation() -> tuple[str, str]:
                 on_click=_set_active_section, args=(label,),
             )
         if section == "Main Dashboard":
-            current_group = None
-            for page, config in PAGES.items():
-                if config["group"] != current_group:
-                    current_group = config["group"]
-                    st.markdown(f'<div class="nav-group">{current_group}</div>', unsafe_allow_html=True)
+            st.markdown('<div class="nav-group">REPORT PAGES</div>', unsafe_allow_html=True)
+            for title, views in REPORT_PAGES.items():
+                default_view = next(iter(views.values()))
                 st.button(
-                    f'{config["icon"]}  {page}', key=f"nav_{page}", width="stretch",
-                    type="primary" if page == active else "secondary",
-                    on_click=_set_active_page, args=(page,),
+                    title, key=f"nav_report_{default_view}", width="stretch",
+                    type="primary" if title == REPORT_FOR_VIEW[active] else "secondary",
+                    on_click=_set_active_page, args=(default_view,),
                 )
         else:
             st.caption("Two-page synthetic analytics visual proposal")
@@ -770,7 +869,7 @@ def render_portal_usage_section(
                     margin=dict(l=5, r=10, t=42, b=30),
                 )
                 figure.update_yaxes(gridcolor="#E9EEEE", rangemode="tozero")
-                _plotly_chart(figure)
+                _plotly_chart(figure, selection_key="portal_chart_period", category_axis="x")
                 _chart_caption(f"Unique users are deduplicated within each {granularity.lower()} and must not be added across periods.")
             else:
                 _show_missing("Portal usage trend could not be calculated.")
@@ -978,6 +1077,22 @@ def render_engagement_page(
         else:
             _show_missing("The proposed engagement funnel could not be calculated.")
     values = _engagement_values(filtered, daily, tables["engagement_kpis"])
+    routes = entry_point_performance(filtered_events)
+    if routes.empty:
+        routes = tables["entry_point_effectiveness"]
+    route_options = _values([routes], "entry_point")
+    if route_label := st.session_state.pop("entry_chart_label", None):
+        st.session_state["engagement_entry_points"] = [
+            option for option in route_options if _human_label(option) == route_label
+        ]
+    selected_routes = st.session_state.get("engagement_entry_points", [])
+    if selected_routes and {"entry_point", "session_id"}.issubset(filtered_events.columns):
+        route_events = _filter(filtered_events, entry_points=selected_routes)
+        entry_flags = route_events.get("chat_entry_event_flag", pd.Series(False, index=route_events.index))
+        active_flags = route_events.get("chat_message_event_flag", pd.Series(False, index=route_events.index))
+        entries = route_events.loc[entry_flags.astype(str).str.lower().isin(["true", "1", "yes"]), "session_id"].nunique()
+        active = route_events.loc[active_flags.astype(str).str.lower().isin(["true", "1", "yes"]), "session_id"].nunique()
+        values.update(entries=entries, active=active, activation=_safe_rate(active, entries))
     _section_intro("Sprout Conversation Journey", "How portal sessions progress from entry to active conversation.")
     journey = st.container(key="journey_metrics")
     conversion_group, activity_group = journey.columns([3, 2], gap="medium")
@@ -1007,7 +1122,7 @@ def render_engagement_page(
             "User messages divided by active conversation sessions; this is an average, not a funnel stage.",
         ]):
             card.metric(label, value, help=help_text)
-    _section_intro(f"Conversation Activity by {granularity}", "Compare conversation starts with user-message volume.")
+    _section_intro(f"Conversation Activity by {granularity}", "All entry routes. The daily activity source has no entry-route field.")
     chart, notes = st.container(key="activity_section").columns([7, 3], gap="medium")
     with chart:
         with _chart_card(
@@ -1036,9 +1151,7 @@ def render_engagement_page(
                 _chart_caption("Peaks describe recorded usage; release timing and entry routes may help explain changes.")
 
     _section_intro("How Parents Enter Sprout AI", "Compare usage and entry-to-conversation conversion across access routes.")
-    entry = entry_point_performance(filtered_events)
-    if entry.empty:
-        entry = tables["entry_point_effectiveness"]
+    entry = routes
     chart, notes = st.container(key="entry_section").columns([7, 3], gap="medium")
     with chart:
         with _chart_card(
@@ -1047,8 +1160,7 @@ def render_engagement_page(
             key="entry_performance",
         ):
             with st.popover("Entry-point filter"):
-                selected = st.multiselect("Entry point", _values([entry], "entry_point"), format_func=_human_label, key="engagement_entry_points")
-            entry = _filter(entry, entry_points=selected)
+                st.multiselect("Entry point", route_options, format_func=_human_label, key="engagement_entry_points")
             required = {"entry_point", "entry_sessions", "active_chat_sessions", "activation_rate"}
             if not entry.empty and required.issubset(entry):
                 entry = entry.sort_values("entry_sessions").copy()
@@ -1058,16 +1170,17 @@ def render_engagement_page(
                                             ("active_chat_sessions", "Started a conversation", "#167C80")]:
                     fig.add_bar(y=entry["Entry point"], x=entry[field], orientation="h", name=label,
                                 marker_color=color, text=entry[field], textposition="auto", textangle=0,
-                                customdata=entry["activation_rate"],
-                                hovertemplate="%{y}<br>" + label + ": %{x}<br>Entry-to-conversation conversion: %{customdata:.1%}<extra></extra>")
+                                customdata=entry[["entry_point", "activation_rate"]].to_numpy(),
+                                hovertemplate="%{y}<br>" + label + ": %{x}<br>Entry-to-conversation conversion: %{customdata[1]:.1%}<extra></extra>")
                 fig.update_layout(height=260, barmode="group", xaxis_title="Sessions",
                                   legend=dict(orientation="h", y=1.02, yanchor="bottom"),
                                   margin=dict(l=5, r=10, t=58, b=28))
                 fig.update_xaxes(gridcolor="#E9EEEE")
-                _plotly_chart(fig)
+                _plotly_chart(fig, selection_key="entry_chart_label")
             else:
                 _show_missing("Entry-point data could not be loaded.")
     with notes:
+        entry = _filter(entry, entry_points=selected_routes)
         with _summary_card("Entry-point summary", key="entry_summary"):
             if not entry.empty and required.issubset(entry):
                 for label, field, highest in [("Highest entry volume","entry_sessions",True),
@@ -1122,7 +1235,7 @@ def render_parent_needs_page(tables: dict[str, pd.DataFrame], filters: dict[str,
                 figure.update_traces(textposition="outside", cliponaxis=False)
                 figure.update_xaxes(range=[0, top["query_count"].max()*1.28], gridcolor="#E9EEEE")
                 figure.update_layout(height=max(260, min(360, 28*len(top)+60)), margin=dict(l=5,r=35,t=10,b=10))
-                _plotly_chart(figure)
+                _plotly_chart(figure, selection_key="needs_trend_topic")
                 _chart_caption("Counts and shares use questions in the current global filter selection.")
             else:
                 _show_missing("Question Category data could not be loaded.")
@@ -1223,11 +1336,25 @@ def render_parent_needs_page(tables: dict[str, pd.DataFrame], filters: dict[str,
                     "Synthetic negative-feedback cases by parent-need topic and selected issue type. "
                     "This is a reviewed-case example, not a population failure rate."
                 )
-                _render_feedback_reason_matrix(matrix)
+                selected_topic = st.session_state.get("needs_trend_topic", "Top 3 topics")
+                scoped_matrix = matrix if selected_topic == "Top 3 topics" else matrix.loc[
+                    matrix["question_category"].eq(selected_topic)
+                ]
+                _render_feedback_reason_matrix(scoped_matrix)
     features = _filter(tables["feature_interest_summary"], environment=environment)
     if not features.empty and {"related_feature","query_count"}.issubset(features):
         with report_detail("Additional analysis") as opened:
             if opened:
+                st.markdown("#### Questions in the selected topic")
+                selected_topic = st.session_state.get("needs_trend_topic", "Top 3 topics")
+                selected_questions = conversations if selected_topic == "Top 3 topics" else conversations.loc[
+                    conversations["primary_topic"].eq(selected_topic)
+                ]
+                _display_table(
+                    selected_questions, ["timestamp", "primary_topic", "user_query"],
+                    {"timestamp": "Date", "primary_topic": "Topic", "user_query": "Parent question"},
+                    height=250,
+                )
                 st.markdown("#### Related Parent Portal feature interest")
                 st.caption("Small feature counts are exploratory and do not establish importance.")
                 _display_table(features, ["related_feature","query_count"], {"related_feature":"Related feature","query_count":"Questions"})
@@ -1240,6 +1367,9 @@ def render_repeated_questions_page(
     repeated = _filter(
         tables["repeated_question_clusters"], environment=str(filters["environment"]),
     )
+    topic = st.session_state.get("needs_trend_topic", "Top 3 topics")
+    if topic != "Top 3 topics" and "primary_topic" in repeated:
+        repeated = repeated.loc[repeated["primary_topic"].eq(topic)]
     required = {"representative_question", "number_of_similar_questions"}
     if repeated.empty or not required.issubset(repeated):
         _show_missing("Repeated-question data could not be loaded.")
@@ -1264,14 +1394,25 @@ def render_repeated_questions_page(
             figure.update_traces(textposition="outside", cliponaxis=False)
             figure.update_layout(height=max(300, 42 * len(top)), margin=dict(l=5, r=35, t=10, b=5))
             figure.update_xaxes(gridcolor="#E9EEEE", rangemode="tozero")
-            _plotly_chart(figure)
+            _plotly_chart(figure, selection_key="repeated_selected")
     with detail:
-        with _summary_card("Cluster review", key="repeated_cluster_review"):
-            for _, row in repeated.head(4).iterrows():
+        selected_cluster = st.selectbox(
+            "Question cluster", ["All clusters", *repeated["representative_question"].drop_duplicates()],
+            key="repeated_selected",
+        )
+        cluster_rows = repeated.loc[repeated["representative_question"].eq(selected_cluster)]
+        review_rows = cluster_rows if not cluster_rows.empty else repeated.head(4)
+        example_columns = [column for column in repeated if column.startswith("example_question_")]
+        with st.container(height=130 if _integrated_page.get() else "content", border=True, key="chart_card_repeated_cluster_review"):
+            for _, row in review_rows.iterrows():
                 _grouped_item(
                     row["representative_question"],
                     f"{row.get('primary_topic', 'Unclassified')} · {int(row['number_of_similar_questions'])} similar questions",
                 )
+                if not cluster_rows.empty:
+                    variants = dict.fromkeys(str(row[col]) for col in example_columns if pd.notna(row[col]))
+                    for variant in variants:
+                        st.write(variant)
     with report_detail("View all clusters and example phrasings") as opened:
         if opened:
             _display_table(repeated, ["representative_question", "primary_topic", "number_of_similar_questions"], {
@@ -1604,9 +1745,9 @@ def _render_feedback_overview(feedback: pd.DataFrame) -> None:
             labels={"feedback": "Feedback type", "submissions": "Submissions"},
             color_discrete_map={"Positive": "#167C80", "Negative": "#B66832", "General": "#7A8790"},
         )
-        figure.update_layout(height=245, showlegend=False, margin=dict(l=5, r=10, t=10, b=5))
+        figure.update_layout(height=310, showlegend=False, margin=dict(l=5, r=10, t=10, b=5))
         figure.update_yaxes(gridcolor="#E9EEEE", rangemode="tozero", nticks=6)
-        _plotly_chart(figure)
+        _plotly_chart(figure, selection_key="feedback_selected", category_axis="x")
         _chart_caption(
             f"Negative feedback accounts for {counts['negative_share']:.1%} of all recorded feedback; "
             "the reason analysis below uses negative submissions only."
@@ -1642,11 +1783,11 @@ def _render_feedback_reasons(exported: pd.DataFrame) -> None:
             hovertemplate="%{y}<br>%{customdata[1]}<br>Share of negative submissions: %{customdata[0]:.1%}<extra></extra>",
         )
         figure.update_layout(
-            height=max(250, min(320, 34 * len(summary) + 80)), showlegend=False,
+            height=max(265, min(345, 40 * len(summary) + 95)), showlegend=False,
             margin=dict(l=10, r=100, t=10, b=5),
         )
         figure.update_xaxes(rangemode="tozero", dtick=1)
-        _plotly_chart(figure)
+        _plotly_chart(figure, selection_key="explorer_reason")
         _chart_caption("Parents can select more than one reason, so percentages may not sum to 100%.")
 def _render_feedback_reason_matrix(exported: pd.DataFrame) -> None:
     st.markdown("### Question Category × Feedback Reason")
@@ -1708,6 +1849,12 @@ def _case_navigation_label(row: pd.Series) -> str:
 
 def _render_full_feedback_case(row: pd.Series, case_key: str) -> None:
     with st.container(border=True):
+        if _integrated_page.get():
+            st.markdown("#### Parent question")
+            st.write(row.get("user_query", "Question unavailable"))
+            st.markdown("#### AI response")
+            st.write(row.get("ai_response", "Response unavailable"))
+            st.caption(_written_feedback_text(row.get("feedback_comment")))
         question = str(row.get("user_query", "Question text is not available."))
         _grouped_item(
             f"{question[:150]}{'…' if len(question)>150 else ''}",
@@ -1784,8 +1931,12 @@ def _render_feedback_explorer(tables: dict[str, pd.DataFrame], cases: pd.DataFra
     ranked_reasons = sorted(OFFICIAL_FEEDBACK_REASONS, key=lambda reason: (-counts.get(reason, 0), reason))
     if st.session_state.get("explorer_data_version") != fingerprint:
         st.session_state["explorer_data_version"] = fingerprint
-        _select_feedback_reason(ranked_reasons[0])
+        if st.session_state.get("explorer_reason") not in ranked_reasons:
+            _select_feedback_reason(ranked_reasons[0])
     reason = st.session_state.get("explorer_reason", ranked_reasons[0])
+    if _integrated_page.get():
+        reason = st.selectbox("Feedback reason", ranked_reasons, key="explorer_reason",
+                              on_change=lambda: st.session_state.update(explorer_category=None))
     if reason not in ranked_reasons:
         reason = ranked_reasons[0]
         _select_feedback_reason(reason)
@@ -1801,33 +1952,41 @@ def _render_feedback_explorer(tables: dict[str, pd.DataFrame], cases: pd.DataFra
     if category is None or (category != "" and category not in available_categories):
         category = available_categories[0] if available_categories else ""
         st.session_state["explorer_category"] = category
+    if _integrated_page.get():
+        category = st.selectbox("Question category", ["", *available_categories],
+                                key="explorer_category", format_func=lambda value: value or "All categories")
 
     panel = st.container(key="feedback_explorer")
-    navigation, content = panel.columns([1, 2.5], gap="large")
-    with navigation:
-        st.markdown("**Feedback Reasons**")
-        for option in ranked_reasons:
-            count = int(counts.get(option, 0))
+    if _integrated_page.get():
+        navigation, content = panel.container(), panel.container()
+    else:
+        navigation, content = panel.columns([1, 2.5], gap="large")
+    if not _integrated_page.get():
+        with navigation:
+            st.markdown("**Feedback Reasons**")
+            for option in ranked_reasons:
+                count = int(counts.get(option, 0))
+                st.button(
+                    f"{option} · {count}", key=f"explorer_reason_{option}",
+                    type="primary" if option == reason else "secondary", width="stretch",
+                    on_click=_select_feedback_reason, args=(option,),
+                )
+            st.markdown("**Question Categories**")
             st.button(
-                f"{option} · {count}", key=f"explorer_reason_{option}",
-                type="primary" if option == reason else "secondary", width="stretch",
-                on_click=_select_feedback_reason, args=(option,),
+                f"All categories · {int(ranked_categories['case_count'].sum())}",
+                key="explorer_category_all", width="stretch",
+                type="primary" if category == "" else "secondary",
+                on_click=_select_feedback_category, args=("",),
             )
-        st.markdown("**Question Categories**")
-        st.button(
-            f"All categories · {int(ranked_categories['case_count'].sum())}",
-            key="explorer_category_all", width="stretch",
-            type="primary" if category == "" else "secondary",
-            on_click=_select_feedback_category, args=("",),
-        )
-        for _, item in ranked_categories.iterrows():
-            label = item["question_category"]
-            st.button(
-                f"{label} · {int(item['case_count'])}", key=f"explorer_category_{label}",
-                width="stretch", type="primary" if label == category else "secondary",
-                on_click=_select_feedback_category, args=(label,),
-            )
-    with content, st.container(height=590, border=False, key="feedback_case_list"):
+            for _, item in ranked_categories.iterrows():
+                label = item["question_category"]
+                st.button(
+                    f"{label} · {int(item['case_count'])}", key=f"explorer_category_{label}",
+                    width="stretch", type="primary" if label == category else "secondary",
+                    on_click=_select_feedback_category, args=(label,),
+                )
+    with content, st.container(height=440 if _integrated_page.get() else 590,
+                               border=False, key="feedback_case_list"):
         st.markdown(f"#### {reason} → {category or 'All categories'}")
         matching = filter_feedback_submissions(
             cases, reasons=[reason], topics=[category] if category else None,
@@ -1897,7 +2056,7 @@ def render_conversation_signals(tables: dict[str, pd.DataFrame], filters: dict[s
                     labels={"input_type": "Input type", "message_count": "User messages"},
                     color_discrete_sequence=["#167C80"],
                 )
-                figure.update_layout(height=300, margin=dict(l=5, r=10, t=10, b=10))
+                figure.update_layout(height=380, margin=dict(l=5, r=10, t=10, b=10))
                 figure.update_yaxes(gridcolor="#E9EEEE", rangemode="tozero")
                 _plotly_chart(figure)
                 _chart_caption("GA-shaped message triggers distinguish quick replies from free-text input in the demo data.")
@@ -1915,7 +2074,7 @@ def render_conversation_signals(tables: dict[str, pd.DataFrame], filters: dict[s
                     labels={"intensity": "Questions in conversation", "conversations": "Conversations"},
                     color_discrete_sequence=["#5A9A9D"],
                 )
-                figure.update_layout(height=300, margin=dict(l=5, r=10, t=10, b=10))
+                figure.update_layout(height=380, margin=dict(l=5, r=10, t=10, b=10))
                 figure.update_yaxes(gridcolor="#E9EEEE", rangemode="tozero")
                 _plotly_chart(figure)
                 _chart_caption("Conversation counts remain separate from GA website sessions and message events.")
@@ -2050,6 +2209,11 @@ def render_quality_page(
             "negative_feedback_share": float(counts.get("negative", 0) / counts.sum()) if counts.sum() else 0,
         }]) if counts.sum() else tables["feedback_overview"]
         _render_feedback_overview(feedback_overview)
+        category = st.session_state.get("feedback_selected")
+        if category in {"Positive", "General"}:
+            st.caption(f"{category} selected")
+            st.info("The separate conversation export provides detailed reasons for negative feedback only.")
+            return
         if not submissions.empty:
             st.caption(
                 f"Detailed reasons below use {len(submissions):,} negative feedback submissions "
@@ -2135,11 +2299,11 @@ def render_operations_page(tables: dict[str, pd.DataFrame], filters: dict[str, o
                     mode="lines+markers", line=dict(width=width, color=color), marker=dict(size=4),
                 )
             figure.update_layout(
-                height=255, hovermode="x unified", xaxis_title=granularity, yaxis_title="Seconds",
+                height=390, hovermode="x unified", xaxis_title=granularity, yaxis_title="Seconds",
                 legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0),
                 margin=dict(l=5, r=10, t=52, b=32),
             )
-            figure.update_xaxes(tickangle=0, nticks=4, tickformat="%d %b")
+            figure.update_xaxes(tickangle=0, nticks=4, tickformat="%b %Y" if granularity == "Month" else "%d %b")
             figure.update_yaxes(gridcolor="#E9EEEE", rangemode="tozero")
             _plotly_chart(figure)
             _chart_caption("These synthetic technical request timings do not represent complete user-perceived AI response time.")
@@ -2160,7 +2324,7 @@ def render_operations_page(tables: dict[str, pd.DataFrame], filters: dict[str, o
             maximum_alerts = max(int(alert_totals["alerts"].max()), 1)
             figure.update_traces(textposition="outside", cliponaxis=False)
             figure.update_xaxes(range=[0, maximum_alerts * 1.25], gridcolor="#E9EEEE", dtick=max(1, maximum_alerts // 3))
-            figure.update_layout(height=235, showlegend=False, margin=dict(l=5, r=35, t=20, b=5))
+            figure.update_layout(height=370, showlegend=False, margin=dict(l=5, r=35, t=20, b=5))
             _plotly_chart(figure)
             _chart_caption("Illustrative counts; monitoring thresholds, severity rules, and ownership are not yet defined.")
 
@@ -2260,6 +2424,7 @@ def render_operations_page(tables: dict[str, pd.DataFrame], filters: dict[str, o
                 margin=dict(l=5, r=10, t=28, b=32),
             )
             figure.update_yaxes(gridcolor="#E9EEEE", rangemode="tozero")
+            figure.update_xaxes(tickangle=0, nticks=5, tickformat="%b %Y" if granularity == "Month" else "%d %b")
             _plotly_chart(figure)
     with cost_col:
         with _summary_card("Processing breakdown", key="processing_breakdown"):
@@ -2281,6 +2446,33 @@ def render_operations_page(tables: dict[str, pd.DataFrame], filters: dict[str, o
                 {"Metric": "Total Token Usage", "Definition": "Combined input and output tokens", "Why it matters": "Indicates model workload", "Unit": "tokens", "Required source": "Model usage records", "Status": "Proposed metric"},
                 {"Metric": "Estimated Processing Cost", "Definition": "Usage multiplied by transparent assumed rates", "Why it matters": "Supports planning", "Unit": "USD", "Required source": "Validated usage and approved rates", "Status": "Not actual expenditure"},
             ]), hide_index=True, width="stretch")
+
+
+def render_integrated_report(page, tables, filters):
+    """Compose related analytical groups simultaneously on one report body."""
+    report = REPORT_FOR_VIEW[page]
+    token = _integrated_page.set(True)
+    try:
+        if report == "Sprout Usage & Journey":
+            with st.container(key="integrated_usage"):
+                render_conversation_signals(tables, filters)
+            with st.container(key="integrated_journey"):
+                render_engagement_page(tables, filters, view="journey")
+        elif report == "Parent Needs":
+            topics, recurring = st.columns([1, 1], gap="small")
+            with topics, st.container(key="integrated_topics"):
+                render_parent_needs_page(tables, filters)
+            with recurring, st.container(key="integrated_recurring"):
+                render_repeated_questions_page(tables, filters)
+        elif report == "Feedback & Quality":
+            analysis, evidence = st.columns([1.1, 1], gap="small")
+            with analysis, st.container(key="integrated_feedback"):
+                render_quality_page(tables, filters, "Feedback Overview")
+            with evidence, st.container(key="integrated_cases"):
+                render_quality_page(tables, filters, "Explore Feedback Cases")
+        render_metric_traceability(page)
+    finally:
+        _integrated_page.reset(token)
 
 
 def main() -> None:
@@ -2674,7 +2866,7 @@ def main() -> None:
         /* Main Dashboard: 1440 × 810 Fit-to-Page reference layout.
            Existing visuals and interactions are preserved; only their boxes move or resize. */
         [data-testid="stAppViewContainer"]:has(.st-key-main_report_header) .block-container {
-            width: 100%; max-width: none; padding: 1.55rem 0 .2rem;
+            width: 100%; max-width: none; padding: 1.55rem 12px .2rem;
         }
         [data-testid="stApp"]:has(.st-key-main_report_header) section[data-testid="stSidebar"] {
             width: 232px !important; min-width: 232px !important; max-width: 232px !important;
@@ -2686,14 +2878,17 @@ def main() -> None:
         @media (min-width: 900px) {
             [data-testid="stAppViewContainer"]:has(.st-key-main_report_header) {
                 --main-report-fit: min(
-                    calc((100vh - 40px) / 772px),
-                    calc((100vw - 232px) / 1200px)
+                    1,
+                    calc((100vh - 40px) / 810px),
+                    calc((100vw - 256px) / 1200px)
                 );
             }
             [data-testid="stAppViewContainer"]:has(.st-key-main_report_header)
             .block-container > [data-testid="stVerticalBlock"] {
                 width: 1200px; max-width: none !important;
-                zoom: var(--main-report-fit);
+                position: absolute; left: 12px; top: 40px;
+                transform: scale(var(--main-report-fit));
+                transform-origin: top left;
             }
         }
         [data-testid="stApp"]:has(.st-key-main_report_header) header[data-testid="stHeader"] {
@@ -2704,7 +2899,7 @@ def main() -> None:
             gap: .35rem;
         }
         .st-key-main_report_header {
-            display: grid !important; grid-template-columns: 3.1fr 5fr 3.9fr;
+            display: grid !important; grid-template-columns: 4fr 4.6fr 3.4fr;
             grid-template-rows: 34px 48px; gap: 4px 10px; align-items: center;
         }
         .st-key-main_report_header > :nth-child(1) {grid-column: 1; grid-row: 1;}
@@ -2734,7 +2929,7 @@ def main() -> None:
         [class*="st-key-main_page_canvas_"] {
             height: 675px; min-height: 675px; display: grid !important;
             grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px 10px;
-            align-items: stretch; overflow: hidden; position: relative;
+            align-items: stretch; overflow: visible; position: relative;
         }
         [class*="st-key-main_page_canvas_"] > * {min-width: 0; min-height: 0; margin: 0 !important;}
         [class*="st-key-main_page_canvas_"] > [class*="st-key-report_detail_group_"] {
@@ -2942,22 +3137,26 @@ def main() -> None:
             padding-block: 8px;
         }
 
-        [class*="st-key-report_detail_panel_"] {
-            position: absolute !important;
-            inset: 0 0 auto;
-            width: auto !important;
-            height: 220px !important;
-            max-height: 220px;
-            overflow: auto !important;
-            z-index: 20;
+        .st-key-main_detail_mode .st-key-main_report_view {
+            display: none;
+        }
+        .st-key-main_detail_body {
             background: #FFFFFF;
         }
-        [class*="st-key-report_detail_group_"] > :has([class*="st-key-report_detail_panel_"]) {
-            display: contents;
+        .st-key-main_bookmarks [data-testid="stHorizontalBlock"] {gap: 8px;}
+        .st-key-main_bookmarks button {min-height: 30px; padding: 2px 14px;}
+        .st-key-main_bookmarks button[kind="primary"] {
+            background: #24476A; border-color: #24476A; color: #fff;
         }
-        [class*="st-key-report_detail_open_"] {
-            position: relative;
-            z-index: 21;
+        .st-key-main_traceability_view {
+            height: 675px !important;
+            min-height: 675px;
+            display: grid !important;
+            grid-template-rows: 54px minmax(0, 1fr) 320px;
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .st-key-main_traceability_view > :last-child {
+            grid-row: 3;
         }
         [class*="st-key-report_detail_open_"] button {
             min-height: 28px;
@@ -3013,6 +3212,60 @@ def main() -> None:
             }
             .st-key-global_filter_toolbar [data-testid="stButtonGroup"] {min-width: 0;}
         }
+        .st-key-main_page_canvas_integrated {
+            display: flex !important; flex-direction: column; gap: 8px;
+        }
+        .st-key-main_page_canvas_integrated [data-testid="stVerticalBlock"] {gap: 5px;}
+        .st-key-main_page_canvas_integrated [data-testid="stMetric"] {min-height: 48px;}
+        .st-key-main_page_canvas_integrated [data-testid="stMetricValue"] {font-size: 1.1rem;}
+        .st-key-main_page_canvas_integrated .st-key-conversation_characteristics {height: 137px;}
+        .st-key-integrated_usage {height: 232px; flex: 0 0 232px !important;}
+        .st-key-integrated_journey {height: 398px; flex: 0 0 398px !important; display: grid !important;
+            grid-template-columns: 3fr 4fr 5fr; grid-template-rows: 85px 303px; gap: 8px;}
+        .st-key-integrated_journey > :nth-child(1) {grid-area: 1 / 1 / 3 / 2;}
+        .st-key-integrated_journey > :nth-child(2) {grid-area: 1 / 2 / 2 / 4;}
+        .st-key-integrated_journey > :nth-child(3) {grid-area: 2 / 2 / 3 / 3;}
+        .st-key-integrated_journey > :nth-child(4) {grid-area: 2 / 3 / 3 / 4;}
+        .st-key-integrated_journey .st-key-journey_conversion,
+        .st-key-integrated_journey .st-key-journey_activity {padding: 4px;}
+        .st-key-integrated_journey [data-testid="stMetric"] {height: auto !important;}
+        .st-key-integrated_journey .st-key-activity_section [data-testid="stHorizontalBlock"],
+        .st-key-integrated_journey .st-key-entry_section [data-testid="stHorizontalBlock"] {
+            flex-direction: column;
+        }
+        .st-key-integrated_journey :is(.st-key-activity_section,.st-key-entry_section) [data-testid="stColumn"] {
+            width:100% !important; flex:auto !important;
+        }
+        .st-key-integrated_journey :is(.st-key-activity_section,.st-key-entry_section) [data-testid="stColumn"] > [data-testid="stVerticalBlock"] {
+            height: auto !important;
+        }
+        .st-key-integrated_topics, .st-key-integrated_recurring {height: 630px;}
+        .st-key-integrated_recurring .st-key-repeated_analysis [data-testid="stHorizontalBlock"] {
+            flex-direction: column;
+        }
+        .st-key-integrated_recurring .st-key-repeated_analysis [data-testid="stColumn"] {
+            width: 100% !important; flex: auto !important;
+        }
+        .st-key-integrated_topics .st-key-needs_trend [data-testid="stHorizontalBlock"] {
+            flex-direction: column;
+        }
+        .st-key-integrated_topics .st-key-needs_trend [data-testid="stColumn"] {
+            flex: auto !important; width: 100% !important;
+        }
+        .st-key-integrated_topics .st-key-needs_trend [data-testid="stColumn"] > [data-testid="stVerticalBlock"] {
+            height: auto !important;
+        }
+        .st-key-integrated_feedback, .st-key-integrated_cases {height: 630px;}
+        .st-key-integrated_cases .st-key-feedback_explorer > [data-testid="stHorizontalBlock"] {
+            flex-direction: column;
+        }
+        .st-key-integrated_cases .st-key-feedback_explorer [data-testid="stColumn"] {
+            width: 100% !important; flex: auto !important;
+        }
+        .st-key-integrated_cases .st-key-feedback_explorer > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child {
+            max-height: 170px; overflow: auto;
+        }
+        .st-key-integrated_cases .st-key-feedback_case_list {height: 380px !important;}
         </style>
         """,
         unsafe_allow_html=True,
@@ -3021,30 +3274,54 @@ def main() -> None:
     if section == "Beta Testing":
         render_beta_testing()
         return
+    # Streamlit removes widget state when a widget leaves the mounted view.
+    # Retain the filter values when switching display-only views.
+    for key in ("needs_trend_topic", "repeated_selected", "engagement_entry_points",
+                "engagement_trend_mode", "portal_usage_mode", "portal_activity_mode"):
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
     tables = load_dashboard_tables(dashboard_data_root())
     with st.container(key="main_report_header"):
         filters = render_report_header(page, tables)
     page_key = re.sub(r"[^a-z0-9]+", "_", page.lower()).strip("_")
-    detail_mode = st.session_state.get("main_report_detail") is not None
-    with st.container(key="main_detail_mode" if detail_mode else "main_report_view"):
-        with st.container(key=f"main_page_canvas_{page_key}"):
-            if page == "Parent Portal Reach":
-                render_engagement_page(tables, filters, view="portal")
-            elif page == "Sprout Usage":
-                render_conversation_signals(tables, filters)
-            elif page == "Entry & Journey":
-                render_engagement_page(tables, filters, view="journey")
-            elif page == "Topics & Trends":
-                render_parent_needs_page(tables, filters)
-            elif page == "Repeated Questions":
-                render_repeated_questions_page(tables, filters)
-            elif page == "Feedback Overview":
-                render_quality_page(tables, filters, "Feedback Overview")
-            elif page == "Explore Feedback Cases":
-                render_quality_page(tables, filters, "Explore Feedback Cases")
-            elif page == "Operations & AI Quality":
-                render_operations_page(tables, filters)
-            render_metric_traceability(page)
+    detail = st.session_state.get("main_report_detail")
+    with st.container(key="main_detail_mode" if detail else "main_default_mode"):
+        destination = None
+        if detail:
+            traceability = detail[0] == "Metric traceability"
+            with st.container(key="main_traceability_view" if traceability else "main_evidence_view"):
+                title, action = st.columns([4, 1], vertical_alignment="center")
+                title.subheader(detail[0])
+                action.button("Back to overview", on_click=_set_report_detail, args=(None,), width="stretch")
+                destination = st.container(height=320 if traceability else 580,
+                                           border=True, key="main_detail_body")
+        token = _detail_destination.set(destination)
+        try:
+            with st.container(key="main_report_view"):
+                integrated = REPORT_FOR_VIEW[page] in {"Sprout Usage & Journey", "Parent Needs", "Feedback & Quality"}
+                with st.container(key="main_page_canvas_integrated" if integrated else f"main_page_canvas_{page_key}"):
+                    if integrated:
+                        render_integrated_report(page, tables, filters)
+                    elif page == "Parent Portal Reach":
+                        render_engagement_page(tables, filters, view="portal")
+                    elif page == "Sprout Usage":
+                        render_conversation_signals(tables, filters)
+                    elif page == "Entry & Journey":
+                        render_engagement_page(tables, filters, view="journey")
+                    elif page == "Topics & Trends":
+                        render_parent_needs_page(tables, filters)
+                    elif page == "Repeated Questions":
+                        render_repeated_questions_page(tables, filters)
+                    elif page == "Feedback Overview":
+                        render_quality_page(tables, filters, "Feedback Overview")
+                    elif page == "Explore Feedback Cases":
+                        render_quality_page(tables, filters, "Explore Feedback Cases")
+                    elif page == "Operations & AI Quality":
+                        render_operations_page(tables, filters)
+                    if not integrated:
+                        render_metric_traceability(page)
+        finally:
+            _detail_destination.reset(token)
 
 
 if __name__ == "__main__":
