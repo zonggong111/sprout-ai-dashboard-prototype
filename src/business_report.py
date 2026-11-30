@@ -10,6 +10,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 from src import dashboard_extensions as x
+from src.response_outcomes import response_outcome_figure
 from src.report_model import (beta_sources,case_facts,filter_beta,beta_kpis,agent_rates,
                               dimension_matrix,main_feedback,DIMENSIONS)
 
@@ -398,11 +399,14 @@ def beta_page(index):
         a,b,c=st.columns([4,3,5])
         with a:chart('Top Parent Topics',bars(counts(scoped,'topic'),'topic','Count'),width=435,height=145,key='beta_topics',target='b_topic')
         with b:
-            fig=go.Figure()
-            outcome=counts(scoped,'finalResponseOutcome');total=outcome.Count.sum()
-            for i,r in outcome.iterrows():fig.add_bar(x=[r.Count/total if total else 0],y=['Responses'],name={'Answer with conditions':'Conditional','Direct answer':'Direct','Safe refusal':'Refusal','Unable to answer':'Unable'}.get(r.finalResponseOutcome,r.finalResponseOutcome),hovertemplate=r.finalResponseOutcome+'<extra></extra>',orientation='h',customdata=[[r.finalResponseOutcome]],marker_color=COLOURS[i%len(COLOURS)])
-            fig.update_layout(barmode='stack');fig.update_xaxes(tickformat='.0%');fig.update_yaxes(showticklabels=False)
-            chart('Response outcomes (proposed)',fig,width=320,height=145,key='beta_outcomes',target='b_outcome',axis='customdata')
+            with st.container(border=True,key='visual_beta_outcomes'):
+                st.html('<style>.st-key-visual_beta_outcomes{padding-left:1px!important;padding-right:1px!important}</style>')
+                st.html('<div class="visual-title" style="padding-left:7px">Response outcomes (proposed)</div>')
+                fig=response_outcome_figure(scoped)
+                widget=f'plot_beta_outcomes_{st.session_state.get("report_epoch",0)}'
+                st.plotly_chart(fig,width='stretch',key=widget,selection_mode='points',
+                    on_select=lambda:selection(widget,'b_outcome','customdata'),
+                    config=dict(displayModeBar=False,responsive=True,scrollZoom=False,doubleClick=False))
         with c:
             table=scoped.pivot_table(index='topic',columns='finalResponseOutcome',values='questionId',aggfunc='nunique',fill_value=0)
             matrix('Topic × response outcome',table,target='b_topic',height=145,cell_targets=('b_topic','b_outcome'))
