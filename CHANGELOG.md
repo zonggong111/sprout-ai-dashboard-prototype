@@ -10,6 +10,7 @@ No semantic-version tags or GitHub Releases currently exist. The commits below a
 - Enlarged Main Parent Needs and Feedback evidence, restored source-linked content checks, and clarified user/session/source denominators.
 - Preserved six primary modules on each Beta page, independent Judge/Human/Lead review logic, mock-data notices and full-text case details.
 - Fixed current-context Portal event evidence and selection-bound case navigation.
+- Preserved the Streamlit Cloud mount path when embedding the report, including hosts that suppress document referrers.
 - Validated 23 model tests, 35 local layout states and 49 browser interaction/control checks. Windows and a built PBIX remain unverified.
 - Retained original Main helpers, synthetic CSVs and legacy HTML/Streamlit UI for recovery.
 

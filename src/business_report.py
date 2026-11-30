@@ -561,7 +561,8 @@ def render_application(legacy):
         html,body{{margin:0;width:100%;height:100%;background:#f5f7f9}}
         iframe{{position:absolute;left:0;top:0;width:1440px;height:810px;border:0;transform-origin:top left}}
         </style></head><body><iframe title="Native Power BI report canvas"></iframe><script>
-        const u=new URL(document.referrer);u.searchParams.set('report_embed','1');
+        // srcdoc inherits the hosting mount path even when Cloud suppresses referrers.
+        const u=new URL(document.baseURI);u.searchParams.set('report_embed','1');
         u.searchParams.set('page','{page}');u.searchParams.set('preview_session','{token}');
         const frame=document.querySelector('iframe');frame.src=u.href;
         function fit(){{frame.style.transform=`scale(${{Math.min(innerWidth/1440,innerHeight/810)}})`}}
