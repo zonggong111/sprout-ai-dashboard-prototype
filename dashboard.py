@@ -3325,4 +3325,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if os.environ.get("SPROUT_LEGACY_UI") == "1":
+        main()
+    else:
+        import sys
+        from src.business_report import render_application
+        render_application(sys.modules[__name__])

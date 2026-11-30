@@ -4,7 +4,16 @@ This file records named releases of the Parent Portal & Sprout AI synthetic prot
 
 No semantic-version tags or GitHub Releases currently exist. The commits below are verified repository history, not retrospectively invented releases.
 
-## [Unreleased]
+## 2026-11-30 — Seven-page native analytics update
+
+- Activated the five-page Main Dashboard and two-page Beta Analytics renderer.
+- Enlarged Main Parent Needs and Feedback evidence, restored source-linked content checks, and clarified user/session/source denominators.
+- Preserved six primary modules on each Beta page, independent Judge/Human/Lead review logic, mock-data notices and full-text case details.
+- Fixed current-context Portal event evidence and selection-bound case navigation.
+- Validated 23 model tests, 35 local layout states and 49 browser interaction/control checks. Windows and a built PBIX remain unverified.
+- Retained original Main helpers, synthetic CSVs and legacy HTML/Streamlit UI for recovery.
+
+## Historical unreleased notes
 
 Contributor: Qiwen / Guozhen  
 Verification status: Verified locally; not released

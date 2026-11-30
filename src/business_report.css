@@ -1,0 +1,39 @@
+<style>
+:root{--navy:#18364f;--teal:#167c80;--line:#d8e1e7}
+html,body,[data-testid="stApp"]{font-family:Arial,Helvetica,sans-serif;background:#f5f7f9;color:#253746}
+[data-testid="stSidebar"]{background:var(--navy);width:228px!important;min-width:228px!important;max-width:228px!important}
+[data-testid="stSidebar"] *{color:#f0f5f8}
+[data-testid="stSidebar"] button{background:#24465e;border:1px solid #426077;text-align:left;min-height:38px}
+[data-testid="stSidebar"] button[kind="primary"]{background:#3b5a72;border-left:4px solid #f2c94c}
+[data-testid="stSidebar"] button p{font-size:13px;white-space:normal;text-align:left;line-height:1.2}
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"]{gap:9px}
+header[data-testid="stHeader"],.stAppToolbar,[data-testid="stToolbar"]{display:none!important}
+[data-testid="stElementToolbar"],[data-testid="stElementToolbarButtonContainer"],.stElementToolbar{display:none!important}
+.block-container{padding:32px 12px 12px;max-width:none;position:relative}
+.st-key-report_canvas{width:1440px;height:810px!important;min-height:810px!important;flex:0 0 810px!important;padding:12px 20px;gap:6px!important}
+.st-key-report_host iframe{width:100%;height:min(calc((100vw - 260px) * .5625),calc(100vh - 60px),810px)!important}
+.st-key-report_host [data-testid="stElementContainer"]{height:auto!important;min-height:0}
+.st-key-report_canvas [data-testid="stVerticalBlock"]{gap:6px}
+.st-key-report_canvas [data-testid="stElementContainer"]{flex-shrink:0!important}
+.st-key-report_canvas [data-testid="stVerticalBlock"] > *{flex-shrink:0!important}
+.st-key-report_canvas [data-testid="stHorizontalBlock"]{gap:12px;min-width:0}
+.st-key-report_canvas [data-testid="stColumn"]{min-width:0}
+.st-key-report_canvas h2{font-size:24px;padding:0;line-height:1.2}
+.st-key-report_canvas h3{font-size:20px;padding:0;line-height:1.2}
+.st-key-report_canvas [data-testid="stCaptionContainer"] p{font-size:12px;line-height:1.2}
+.st-key-report_heading{height:44px}
+.st-key-report_heading [data-testid="stColumn"]:last-child{color:#8a6215;background:#fff4d4;padding:6px}
+.st-key-report_heading [data-testid="stColumn"]:last-child p{font-size:12px;line-height:1.2}
+.st-key-report_canvas [data-testid="stMetric"]{background:white;border:1px solid var(--line);border-top:3px solid var(--teal);padding:5px 8px;min-height:59px;height:auto}
+.st-key-report_canvas [data-testid="stMetricLabel"]{height:auto;min-height:20px;white-space:normal}
+.st-key-report_canvas [data-testid="stMetricLabel"] p{font-size:13px;white-space:normal;line-height:1.15}
+.st-key-report_canvas [data-testid="stMetricValue"]{font-size:24px;color:var(--navy)}
+.st-key-report_canvas [class*="st-key-visual_"],.st-key-report_canvas [class*="st-key-matrix_"]{padding:6px 8px;gap:2px;background:#fff;border:1px solid var(--line)}
+.st-key-report_canvas [class*="st-key-visual_"] p,.st-key-report_canvas [class*="st-key-matrix_"] p{font-size:14px;line-height:1.2;margin:0}
+.visual-title{font-size:15px;line-height:18px;font-weight:700;min-height:18px}
+.st-key-report_canvas label p{font-size:13px;white-space:normal;line-height:1.1}
+.st-key-report_canvas button{min-height:30px;padding:3px 9px}
+.st-key-report_canvas button p{font-size:13px;line-height:1.2}
+.st-key-report_footer{margin-top:2px}
+.st-key-case_evidence [data-testid="stDataFrame"]{border:1px solid var(--line)}
+</style>

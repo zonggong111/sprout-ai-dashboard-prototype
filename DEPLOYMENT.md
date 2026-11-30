@@ -1,33 +1,33 @@
 # Deployment
 
-## Streamlit Community Cloud settings
+## Existing Streamlit Community Cloud application
 
-- Repository: the GitHub repository containing this folder's contents
-- Branch: the branch to deploy
-- Main file path: `dashboard.py`
-- Python version: 3.13
-- Secrets: none
+- URL: https://sprout-ai-analytics-prototype.streamlit.app
+- Repository: `zonggong111/sprout-ai-dashboard-prototype`
+- Connected branch: `main`
+- Entry point: `dashboard.py` at repository root
+- Validated Python: 3.13
+- Runtime dependencies: `requirements.txt`
+- Secrets required: none
 
-## Deploy
+## Updates
 
-1. Create a GitHub repository and upload the complete contents of this folder,
-   preserving the directory structure.
-2. In Streamlit Community Cloud, create an app from that repository and branch.
-3. Set the entry point to `dashboard.py` and choose Python 3.13 in advanced
-   settings.
-4. Deploy and verify the five Main Dashboard pages, both Beta Analytics pages and the synthetic-data warning.
+Push an explicitly authorized release to the connected `main` branch. Streamlit Community Cloud detects code and dependency changes automatically. Verify the seven-page sidebar, mock-data notices, both Beta pages, case evidence and source-compatible filtering after the app reloads.
 
-The local equivalent is:
+The default renderer imports `src/business_report.py`, `src/business_report.css`, `src/report_model.py`, `src/metric_dictionary.json` and `beta_testing/synthetic-cases.json`. Keep these assets in the release. Main CSVs remain under `outputs/tables/`.
+
+Do not commit source workbooks, credentials, local environments, screenshots, local audit exports or non-runtime output folders. No production data is required.
+
+## Local run and recovery
 
 ```bash
-streamlit run dashboard.py
+python -m streamlit run dashboard.py
 ```
 
-## Future updates
+For the retained legacy UI on macOS/Linux:
 
-Push changes to the connected branch. Streamlit Community Cloud detects code and
-dependency changes automatically. If demo data changes, update all related CSVs
-under `outputs/tables/` together so their metrics remain consistent.
+```bash
+SPROUT_LEGACY_UI=1 python -m streamlit run dashboard.py --server.port 8505
+```
 
-Do not commit secrets, local environments, source documents, screenshots, review
-HTML, or non-runtime exports.
+The pre-release application remains recoverable at commit `fb1fad0`. Reverting a public deployment requires an explicit release decision; do not reset or force-push the deployment branch.

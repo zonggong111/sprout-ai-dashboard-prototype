@@ -39,3 +39,12 @@ outputs/**/*.html
 outputs/**/*.xlsx
 outputs/**/*.xls
 outputs/**/*.pdf
+
+# Local-only master redesign audit, snapshots and visual QA
+outputs/master_redesign/
+07_DESIGN_SCREENSHOTS/
+
+# Local refinement snapshots and browser QA
+outputs/density_refinement/
+
+outputs/evidence_refinement/

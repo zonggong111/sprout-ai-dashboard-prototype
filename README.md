@@ -1,12 +1,18 @@
-# Sprout AI synthetic dashboard
+# Sprout AI synthetic analytics dashboard
 
-This repository contains a deployment-only Streamlit prototype using synthetic
-demonstration data. It contains no production data and requires no credentials,
-API keys, database, or external service.
+Seven-page Streamlit prototype for Parent Portal and Sprout AI analytics. The application uses synthetic demonstration data only, requires no API keys, and does not connect to production systems.
 
-The visible dashboard warning must remain in place:
+**Live application:** https://sprout-ai-analytics-prototype.streamlit.app
 
-> SYNTHETIC / PROTOTYPE DATA — DEMONSTRATION ONLY
+The visible **MOCK DATA — FOR DESIGN REVIEW** notice must remain in place. Do not add real parent data, credentials, source workbooks or internal source documents to this deployment repository.
+
+## Report pages
+
+Main Dashboard: Portal Reach & Engagement; Sprout Usage & Journey; Parent Needs; Feedback & Quality; Operations & AI Quality.
+
+Beta Analytics: Parent Needs & Answerability; Agent Performance & Failure Insights.
+
+The report uses a fixed 1440 × 810 canvas with uniform Fit to Page scaling. Native chart and matrix selections filter compatible case records. Long evidence remains accessible through internal tables and dedicated case details. Separate GA, conversation-log and Beta populations retain their own denominators. Proposed classifications and illustrative operational metrics remain labelled.
 
 ## Run locally
 
@@ -16,31 +22,24 @@ Python 3.13 is the validated runtime.
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-streamlit run dashboard.py
+python -m streamlit run dashboard.py
 ```
 
-On Windows, activate the environment with `.venv\Scripts\activate`.
+On Windows activate the environment with `.venv\Scripts\activate`.
 
-## Runtime structure
+## Runtime and deployment
 
-- `dashboard.py` is the Streamlit entry point.
-- `src/beta_testing.py` packages the static Beta Testing assets into an isolated Streamlit component.
-- `beta_testing/` contains the synthetic two-page, Power BI-first Beta Analytics proposal: Parent Needs & Answerability, and Agent Performance & Failure Insights.
-- `BETA_SOURCE_SCHEMA_AUDIT.md`, `BETA_METRIC_DEFINITIONS.md`, `BETA_POWERBI_DATA_MODEL.md`, `BETA_ANALYTICS_POWERBI_BUILD_GUIDE.md` and `BETA_POWERBI_COMPONENT_PARITY_AUDIT.md` document the source audit and native Power BI implementation contract.
-- `BETA_ANALYTICS_POWERBI_BUILD_GUIDE.md` specifies the proposed model, measures, native visuals, coordinates and interactions for rebuilding the proposal in Power BI.
-- `MAIN_DASHBOARD_POWERBI_BUILD_SPEC.md` inventories the original eight analytical groups and maps them into five integrated Main Dashboard pages with native Power BI visuals and interactions.
-- `src/feedback_analysis.py` provides the dashboard's feedback transformations.
-- `outputs/tables/` contains only the synthetic CSV tables read by the Main Dashboard.
-- The Beta Analytics browser proposal uses synthetic question/evaluation examples only. Failure-only workbook aggregates are documented separately and are neither displayed nor linked to synthetic cases.
-- `requirements.txt` contains only deployed Python dependencies.
-- `DEPLOYMENT.md` contains Streamlit Community Cloud instructions.
+- Entry point: `dashboard.py`.
+- Current renderer: `src/business_report.py` and `src/business_report.css`.
+- Case model: `src/report_model.py`; synthetic fixture: `beta_testing/synthetic-cases.json`.
+- Metric lineage and proposed-source status: `src/metric_dictionary.json` and the in-app Metric Dictionary.
+- Main calculation helpers and the 18 synthetic CSV tables are retained.
+- Streamlit Cloud tracks this repository's `main` branch. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
-The app resolves data paths from the directory containing `dashboard.py`, so it
-does not depend on the current working directory or files outside this folder.
+The earlier HTML Beta renderer and original Main UI remain available for recovery. On macOS/Linux:
 
-## Navigation
+```bash
+SPROUT_LEGACY_UI=1 python -m streamlit run dashboard.py --server.port 8505
+```
 
-The sidebar provides two top-level sections:
-
-- **Main Dashboard** retains the existing Streamlit analytics pages and filters.
-- **Beta Testing** opens the self-contained synthetic visual proposal. Its two analytical pages, slicers, native-visual equivalents, one-click evidence filtering and wrapped question-level evidence tables run entirely from repository-local assets.
+The prior deployment is recoverable at commit `fb1fad0`. Earlier build guides describe historical iterations; the running report and in-app source dictionary define the current prototype. Local screenshots, original workbooks and audit exports are excluded from the deployment.
