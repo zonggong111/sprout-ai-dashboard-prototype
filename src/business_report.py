@@ -16,7 +16,7 @@ from src.report_model import (beta_sources,case_facts,filter_beta,beta_kpis,agen
 
 APP=Path(__file__).resolve().parents[1]
 PAGES=['Portal Reach & Engagement','Sprout Usage & Journey','Parent Needs','Feedback & Quality',
-       'Operations & AI Quality','Parent Needs & Answerability','Agent Performance & Failure Insights']
+       'Operations & AI Quality','Parent Needs & Answerability','Agent Performance & Failure Insights','AI Answerability & Quality Insights']
 COLOURS=['#167c80','#507f9e','#b77138','#756499','#a95654']
 PURPOSES=['Who reaches the portal, when, and which content do they use?',
           'Which entry routes convert, and how deeply do parents converse?',
@@ -24,11 +24,12 @@ PURPOSES=['Who reaches the portal, when, and which content do they use?',
           'What drives dissatisfaction, and which source-linked cases explain it?',
           'Is the service reliable, reviewed and economical? Illustrative only.',
           'What do parents need, how are questions handled, and what merits review?',
-          'Which agents fail, in which dimensions, and what do reviewers confirm?']
+          'Which agents fail, in which dimensions, and what do reviewers confirm?',
+          'Which needs remain unanswered, where does quality fail, and what has actually been reviewed?']
 
 def goto(index):
     st.session_state.report_page=index;st.session_state.report_detail=None
-    st.query_params['section']='beta' if index>=5 else 'main'
+    st.query_params['section']='beta' if index in (5,6) else 'main'
     st.query_params['page']=str(index)
 
 def open_detail(kind,payload=None):
@@ -45,7 +46,7 @@ def clear():
     shared_slicers().pop(st.query_params.get('preview_session','direct-local-preview'),None)
     st.session_state.saved_controls={};st.session_state.slicer_defaults={}
     for key in list(st.session_state):
-        if key.startswith(('m_','b_')) and not key.endswith('_view'):
+        if key.startswith(('m_','b_','ins_')) and not key.endswith('_view'):
             if key=='m_dates':st.session_state[key]=st.session_state.get('report_date_bounds')
             elif key=='m_grain':st.session_state[key]='Week'
             elif key in ('m_day','m_hour'):st.session_state.pop(key,None)
@@ -132,7 +133,7 @@ def evidence(data,columns,id_column,title='Case evidence',height=185):
         chosen=data.iloc[rows[0]].to_dict() if rows and rows[0]<len(data) else None
         action.button('Open case details',key=f'open_case_{chosen[id_column] if chosen else "none"}',disabled=chosen is None,width='stretch',on_click=open_detail,args=('case',chosen))
 
-def matrix(title,data,target=None,index=None,height=155,cell_targets=None,compact=False,row_targets=None):
+def matrix(title,data,target=None,index=None,height=155,cell_targets=None,compact=False,row_targets=None,row_labels=None,top_margin=32):
     st.session_state.setdefault('report_matrices',{})[title]=data.copy()
     interactive=bool(target or cell_targets or row_targets)
     if interactive:
@@ -163,7 +164,7 @@ def matrix(title,data,target=None,index=None,height=155,cell_targets=None,compac
         column_alias={'Emotional Wellbeing':'Emotion','Growth & Development':'Growth','Health Navigation':'Health<br>nav.','Healthy Eating':'Healthy<br>eat.','Physical Activity':'Physical<br>activity','Screen Time':'Screen<br>time'}
         def row_label(v):
             short={'Recommendation Agent':'Recommendation','Information Agent':'Information','Orchestrator Agent':'Orchestrator'}
-            return '<br>'.join(textwrap.wrap(short.get(str(v),str(v)),26))
+            return (row_labels or {}).get(str(v),'<br>'.join(textwrap.wrap(short.get(str(v),str(v)),26)))
         fig.update_xaxes(tickmode='array',tickvals=list(range(len(columns))),ticktext=[column_alias.get(str(c),label(c,16)) for c in columns],tickangle=0,side='top',range=[-.5,len(columns)-.5],showgrid=False,zeroline=False,title=None)
         fig.update_yaxes(tickmode='array',tickvals=list(range(len(rows))),ticktext=[row_label(v) for v in labels],range=[len(rows)-.5,-.5],showgrid=False,zeroline=False,title=None)
         widget=f'cell_{title}_{st.session_state.report_page}_{st.session_state.get("report_epoch",0)}'
@@ -180,7 +181,7 @@ def matrix(title,data,target=None,index=None,height=155,cell_targets=None,compac
             else:st.session_state[target]={'Judge flags':'All','Human confirmed':'Human-confirmed','Lead confirmed':'Lead-confirmed'}.get(labels[ri],labels[ri]) if target=='b_review' else labels[ri]
         with st.container(border=True,key=f'matrix_{title}'):
             st.html(f'<div class="visual-title">{html.escape(title)}{(' · core statuses' if title=='Judge vs Human / Lead review' else f' · top {limit}') if len(frame)>len(rows) else ''}</div>')
-            fig.update_layout(height=height,margin=dict(l=86 if compact else 85 if title=='Child age × topic' else 140,r=8,t=32,b=4),font=dict(family='Arial, Helvetica, sans-serif',size=12),paper_bgcolor='white',plot_bgcolor='white',dragmode=False,clickmode='event+select')
+            fig.update_layout(height=height,margin=dict(l=86 if compact else 85 if title=='Child age × topic' else 140,r=8,t=top_margin,b=4),font=dict(family='Arial, Helvetica, sans-serif',size=12),paper_bgcolor='white',plot_bgcolor='white',dragmode=False,clickmode='event+select')
             fig.update_xaxes(tickfont_size=10 if compact else 12,automargin=True);fig.update_yaxes(tickfont_size=11,automargin=True)
             st.plotly_chart(fig,width='stretch',key=widget,on_select=changed,selection_mode='points',config=dict(displayModeBar=False,scrollZoom=False,doubleClick=False,responsive=False))
     else:
@@ -465,6 +466,9 @@ def detail_page(detail):
     if kind=='events':
         st.caption('GA-shaped events only. Action / pillar selections are not joined to conversation cases.')
         st.dataframe(payload,height=560,width='stretch',hide_index=True)
+    elif kind=='overview_cases':
+        st.caption('Synthetic Beta cases only. Selections follow verified QuestionID relationships; no join to Main workbook aggregates. Select a row, then Open case details.')
+        evidence(payload,['Case ID','Parent Question','AI Response','topic','agentAttribution','finalResponseOutcome','Accuracy judgeVerdict','Quality judgeVerdict','Safety judgeVerdict','Human A/Q/S','Lead A/Q/S','Judge reasons','Documented cause tags','fallbackReasonProposed','pending','Final review status'],'Case ID',height=480)
     elif kind=='dictionary':
         metadata=json.loads((APP/'src/metric_dictionary.json').read_text())
         data=pd.DataFrame(metadata['metrics'])
@@ -547,12 +551,12 @@ def render_application(legacy):
     st.html((APP/'src/business_report.css').read_text())
     embedded=st.query_params.get('report_embed')=='1'
     requested=int(st.query_params.get('page',5 if st.query_params.get('section')=='beta' else 0))
-    if 'report_page' not in st.session_state or embedded:st.session_state.report_page=max(0,min(6,requested))
+    if 'report_page' not in st.session_state or embedded:st.session_state.report_page=max(0,min(7,requested))
     page=st.session_state.report_page
     if not embedded:
         with st.sidebar:
             st.markdown('### PARENT PORTAL\n& SPROUT AI')
-            for group,indices in [('MAIN DASHBOARD',range(5)),('BETA ANALYTICS',range(5,7))]:
+            for group,indices in [('MAIN DASHBOARD',[0,1,2,3,4,7]),('BETA ANALYTICS',range(5,7))]:
                 st.caption(group)
                 for i in indices:st.button(PAGES[i],key=f'report_nav_{i}',width='stretch',type='primary' if i==page else 'secondary',on_click=goto,args=(i,))
             st.caption('Synthetic design prototype\nNo production data')
@@ -581,7 +585,7 @@ def render_application(legacy):
     with st.container(key='report_canvas'):
         if st.session_state.get('report_detail'):
             saved=st.session_state.get('saved_controls',{}).copy()
-            saved.update({key:st.session_state[key] for key in st.session_state if key.startswith(('m_','b_'))})
+            saved.update({key:st.session_state[key] for key in st.session_state if key.startswith(('m_','b_','ins_'))})
             st.session_state.saved_controls=saved
             detail_page(st.session_state.report_detail);return
         with st.container(key='report_heading'):
@@ -608,6 +612,10 @@ def render_application(legacy):
                 elif page==2:needs(tables,dates,grain)
                 elif page==3:feedback(tables,dates)
                 else:operations(tables,dates,grain)
+        elif page==7:
+            import sys
+            from src.answerability_overview import render
+            render(sys.modules[__name__])
         else:
             beta_page(page)
         with st.container(key='report_footer'):
