@@ -1,5 +1,5 @@
-# AI Answerability & Quality Insights
+# Can iSprout AI Answer Parents' Questions?
 
-The existing Main page remains at `?section=main&page=7`, now with six panels and dedicated non-modal detail views. See [the current handover](ANSWERABILITY_HANDOVER.md) for metric definitions, source limitations, mock schema, append/revision rules, time-window conventions, native Power BI mapping and validation.
+The Main route remains `?section=main&page=7`. The 4 December review supersedes the previous six-panel layout: answerability and actual cases stay here; automated assessment performance and failure investigation move to Operations & AI Quality (`?section=main&page=4`). Standalone Beta navigation is removed; synthetic fixtures and earlier implementations are retained for recovery.
 
-The remaining five Main pages and two Beta pages retain their analytical content. Existing unpublished local Beta work is excluded from this release. All source questions and responses are synthetic; no confidential production or restricted Beta data is introduced.
+See [the current refinement and confirmation register](REVIEW_REFINEMENT_20261204.md) for business definitions and [GA mapping](GA_MAPPING_REVIEW_20261204.md) for source gaps. The earlier [technical handover](ANSWERABILITY_HANDOVER.md) remains historical model context; its former UI/review-metric layout is superseded.

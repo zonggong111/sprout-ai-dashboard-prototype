@@ -17,21 +17,21 @@ from src.report_model import (beta_sources,case_facts,filter_beta,beta_kpis,agen
                               dimension_matrix,main_feedback,DIMENSIONS)
 
 APP=Path(__file__).resolve().parents[1]
-PAGES=['Portal Reach & Engagement','Sprout Usage & Journey','Parent Needs','Feedback & Quality',
-       'Operations & AI Quality','Parent Needs & Answerability','Agent Performance & Failure Insights','AI Answerability & Quality Insights']
+PAGES=['Portal Reach & Engagement','iSprout AI Usage & Journey','Parent Needs','Feedback & Quality',
+       'Operations & AI Quality','Parent Needs & Answerability','Agent Performance & Failure Insights',"Can iSprout AI Answer Parents' Questions?"]
 COLOURS=['#167c80','#507f9e','#b77138','#756499','#a95654']
 PURPOSES=['Who reaches the portal, when, and which content do they use?',
           'Which entry routes convert, and how deeply do parents converse?',
           'Which specific parent needs recur and deserve content investigation?',
           'What drives dissatisfaction, and which source-linked cases explain it?',
-          'Is the service reliable, reviewed and economical? Illustrative only.',
+          'How well does iSprout AI perform, what needs investigation, and is the service reliable?',
           'What do parents need, how are questions handled, and what merits review?',
           'Which agents fail, in which dimensions, and what do reviewers confirm?',
-          'Which needs remain unanswered, where does quality fail, and what has actually been reviewed?']
+          'How are questions handled, where might information be missing, and what did parents actually ask?']
 
 def goto(index):
     st.session_state.report_page=index;st.session_state.report_detail=None
-    st.query_params['section']='beta' if index in (5,6) else 'main'
+    st.query_params['section']='main'
     st.query_params['page']=str(index)
 
 def open_detail(kind,payload=None):
@@ -45,8 +45,8 @@ def shared_slicers():
     return {}
 
 def clear():
-    if st.session_state.get('report_page')==7:
-        from src.answerability_overview import reset
+    if st.session_state.get('report_page') in (4,7):
+        from src.review_dashboard import reset
         reset();return
     shared_slicers().pop(st.query_params.get('preview_session','direct-local-preview'),None)
     st.session_state.saved_controls={};st.session_state.slicer_defaults={}
@@ -68,7 +68,10 @@ def selection(key,target,axis='y'):
 
 def chart(title,figure,width=440,height=225,key=None,target=None,axis='y'):
     with st.container(border=True,key=f'visual_{key or title}'):
-        st.html(f'<div class="visual-title">{html.escape(title)}</div>')
+        from src.ga_assessment import help_text
+        info=help_text(key or title)
+        if info:st.markdown('**'+title+'**',help=info)
+        else:st.html(f'<div class="visual-title">{html.escape(title)}</div>')
         figure.update_layout(height=height,autosize=True,
             dragmode=False,
             font=dict(family='Arial, Helvetica, sans-serif',size=13,color='#253746'),
@@ -78,7 +81,7 @@ def chart(title,figure,width=440,height=225,key=None,target=None,axis='y'):
         for trace in figure.data:
             if trace.name in {'llm_judge_flagged':'Judge flags','human_reviewed':'Reviewed','input_tokens':'Input tokens','output_tokens':'Output tokens'}:trace.name={'llm_judge_flagged':'Judge flags','human_reviewed':'Reviewed','input_tokens':'Input tokens','output_tokens':'Output tokens'}[trace.name]
         figure.update_xaxes(title=None,automargin=True,gridcolor='#e9edef',tickfont_size=11)
-        figure.update_yaxes(automargin=True,gridcolor='#e9edef',tickfont_size=11)
+        figure.update_yaxes(title=None,automargin=True,gridcolor='#e9edef',tickfont_size=11)
         config=dict(displayModeBar=False,responsive=True,scrollZoom=False,doubleClick=False)
         if target:
             widget=f'plot_{key}_{st.session_state.get("report_epoch",0)}'
@@ -103,6 +106,8 @@ def counts(data,column,label='Count'):
     return data.groupby(column,dropna=False).size().rename(label).reset_index()
 
 def metrics(items,references=None):
+    from src.ga_assessment import help_text
+    items=[(title,value,note+('\n\n'+help_text(title) if help_text(title) else '')) for title,value,note in items]
     cols=st.columns(len(items))
     for i,(col,(title,value,note)) in enumerate(zip(cols,items)):
         reference=(references or {}).get(i)
@@ -196,13 +201,17 @@ def matrix(title,data,target=None,index=None,height=155,cell_targets=None,compac
                 for field,destination in row_targets.items():st.session_state[destination]=original[field]
             else:st.session_state[target]={'Judge flags':'All','Human confirmed':'Human-confirmed','Lead confirmed':'Lead-confirmed'}.get(labels[ri],labels[ri]) if target=='b_review' else labels[ri]
         with st.container(border=True,key=f'matrix_{title}'):
-            st.html(f'<div class="visual-title">{html.escape(title)}{(' · core statuses' if title=='Judge vs Human / Lead review' else f' · top {limit}') if len(frame)>len(rows) else ''}</div>')
+            from src.ga_assessment import help_text
+            if help_text(title):st.markdown('**'+title+'**',help=help_text(title))
+            else:st.html(f'<div class="visual-title">{html.escape(title)}{(' · core statuses' if title=='Judge vs Human / Lead review' else f' · top {limit}') if len(frame)>len(rows) else ''}</div>')
             fig.update_layout(height=height,margin=dict(l=86 if compact else 85 if title=='Child age × topic' else 140,r=8,t=top_margin,b=4),font=dict(family='Arial, Helvetica, sans-serif',size=12),paper_bgcolor='white',plot_bgcolor='white',dragmode=False,clickmode='event+select')
             fig.update_xaxes(tickfont_size=10 if compact else 12,automargin=True);fig.update_yaxes(tickfont_size=11,automargin=True)
             st.plotly_chart(fig,width='stretch',key=widget,on_select=changed,selection_mode='points',config=dict(displayModeBar=False,scrollZoom=False,doubleClick=False,responsive=False))
     else:
         with st.container(border=True,key=f'matrix_{title}'):
-            st.html(f'<div class="visual-title">{html.escape(title)}</div>')
+            from src.ga_assessment import help_text
+            if help_text(title):st.markdown('**'+title+'**',help=help_text(title))
+            else:st.html(f'<div class="visual-title">{html.escape(title)}</div>')
             display=data.copy()
             if title=='Agent × evaluation dimension':display['Agent']=display.Agent.str.replace(' Agent','',regex=False)
             numeric=display.select_dtypes(include='number').columns
@@ -239,11 +248,11 @@ def portal(tables,dates,grain):
         fig=go.Figure()
         for field,name,color in [('unique_users','Unique users',COLOURS[0]),('page_views','Page views',COLOURS[1])]:
             fig.add_scatter(x=trend.period,y=trend[field],mode='lines+markers',name=name,line_color=color)
-        chart(f'{grain} usage trend',add_reach_reference(fig,grain),width=435,height=230,key='portaltrend')
+        chart(f'{grain} usage trend',add_reach_reference(fig,grain),width=435,height=225,key='portaltrend')
     with c:
         heat=x.portal_activity_heatmap(events)
         heat.columns=heat.columns.astype(str)
-        matrix('Page views by weekday / hour (SGT)',heat,height=230,cell_targets=('m_day','m_hour'),compact=True)
+        matrix('Page views by weekday / hour (SGT)',heat,height=225,cell_targets=('m_day','m_hour'),compact=True)
     audience,a,b=st.columns([2,5,5])
     with audience:
         mix=x.portal_user_mix(events)
@@ -275,18 +284,18 @@ def usage(tables,dates,grain,legacy):
     metrics([('Entered sessions',number(values['entries']),'Entered sessions; selected route when present.'),('Started sessions',number(values['active']),'Entered sessions with a message, same route scope.'),('Session conversion',fraction(values['active'],values['entries']),'Started / entered SESSIONS. Not user-based SU-01.'),('Messages sent',number(values['messages']),'Daily export; all routes.'),('Messages / conversation',number(values['depth'],2),'Daily export, all routes.')],references={2:('conversion',values['active']/values['entries'] if values['entries'] else None),4:('messages_depth',values['depth'])})
     a,b,c=st.columns([3,4.5,4.5])
     with a:
-        funnel=x.engagement_funnel(events)
-        chart('Portal-to-Sprout funnel (unique users)',go.Figure(go.Funnel(y=funnel.stage,x=funnel.users,textinfo='value+percent initial',marker_color=COLOURS)),height=185,key='funnel')
+        funnel=x.engagement_funnel(events);funnel['stage']=funnel.stage.replace({'PP users':'Portal visitors','Opened Sprout':'Opened iSprout AI'})
+        chart('Portal to iSprout AI (unique visitors)',go.Figure(go.Funnel(y=funnel.stage,x=funnel.users,textinfo='value+percent initial',marker_color=COLOURS)),height=185,key='funnel')
     with b:
         fig=go.Figure()
         for field,name,color in [('entry_sessions','Entered',COLOURS[1]),('active_chat_sessions','Started',COLOURS[0])]:fig.add_bar(y=routes.entry_point.map(legacy._human_label),x=routes[field],orientation='h',name=name,customdata=routes[['entry_point']],marker_color=color)
-        fig.update_layout(barmode='group');chart('Entry-point performance (sessions)',fig,height=185,key='routes',target='m_route',axis='customdata')
+        fig.update_layout(barmode='group');chart('Chat starts by entry route (sessions)',fig,height=185,key='routes',target='m_route',axis='customdata')
     with c:activity(daily,grain,500,185)
     a,b=st.columns([4,8])
     with a:
-        inputs=x.question_input_types(events);chart('Question input type (GA messages)',px.bar(inputs,x='input_type',y='message_count',text='message_count',color_discrete_sequence=COLOURS,labels={'message_count':'Messages','input_type':'Input type'}),height=180,key='input')
+        inputs=x.question_input_types(events);chart('Typed questions vs suggested replies',px.bar(inputs,x='input_type',y='message_count',text='message_count',color_discrete_sequence=COLOURS,labels={'message_count':'Messages','input_type':'Input type'}),height=180,key='input')
     with b:
-        intensity=x.conversation_intensity(q);chart('Conversation intensity (log sessions)',px.bar(intensity,x='intensity',y='conversations',text='conversations',color_discrete_sequence=COLOURS,labels={'conversations':'Sessions','intensity':'Conversation length'}),height=180,key='intensity')
+        intensity=x.conversation_intensity(q);chart('Questions per conversation (separate logs)',px.bar(intensity,x='intensity',y='conversations',text='conversations',color_discrete_sequence=COLOURS,labels={'conversations':'Sessions','intensity':'Conversation length'}),height=180,key='intensity')
     sessions=q.conversation_id.nunique() if 'conversation_id' in q else q.session_id.nunique();users=q.user_id_anonymised.nunique()
     st.caption(f'Log: {users} users · {sessions} sessions · {len(q)} messages ({number(len(q)/users,2) if users else "—"}/user; {number(len(q)/sessions,2) if sessions else "—"}/session). Funnel: distinct users. Conversion: eligible route sessions. Input: GA messages; no GA↔log join. External single-message share: {REFERENCES["messages_depth"].details["single_message_share"]:.1%} (context; definitions not aligned).')
     st.session_state.journey_summary=pd.DataFrame([{'Measure':'Session conversion','Value':fraction(values['active'],values['entries']),'Population':selected},{'Measure':'Daily messages','Value':values['messages'],'Population':'All routes'},{'Measure':'Conversation-log messages','Value':len(q),'Population':'Separate log'}])
@@ -313,7 +322,7 @@ def needs(tables,dates,grain):
     checks={'Fallback signal':scoped.fallback_flag.eq(True),'Unsuccessful signal':scoped.success_flag.eq(False),'Classification review':scoped.manual_review_flag.eq(True)}
     with c:
         check=pd.DataFrame([{'Signal':name,'Cases':int(mask.sum())} for name,mask in checks.items()])
-        chart('Potential content checks · not confirmed gaps',bars(check,'Signal','Cases',COLOURS[2]),height=215,key='checks',target='m_check')
+        chart('Questions that may need a content check',bars(check,'Signal','Cases',COLOURS[2]),height=215,key='checks',target='m_check')
         st.session_state.setdefault('report_matrices',{})['Potential content-check signals']=check
         candidate=scoped.assign(Candidate=checks['Fallback signal']|checks['Unsuccessful signal']|checks['Classification review'])
         st.session_state.report_matrices['Content-check candidates by topic']=candidate.groupby('primary_topic').agg(Questions=('query_id','nunique'),Candidates=('Candidate','sum')).reset_index()
@@ -351,11 +360,11 @@ def feedback(tables,dates):
     a,b,c=st.columns([3,5,4])
     with a:
         fig=px.bar(types.value_counts().rename_axis('Type').reset_index(name='Submissions'),x='Type',y='Submissions',text='Submissions',color_discrete_sequence=COLOURS)
-        chart('Feedback mix (GA)',fig,width=320,height=180,key='mix')
+        chart('Feedback received (GA)',fig,width=320,height=180,key='mix')
     with b:
         summary=bridge.groupby('feedback_reason').feedback_id.nunique().rename('Cases').reset_index()
         summary['Display']=summary.Cases.map(lambda v:f'{v} ({v/cases.feedback_id.nunique():.0%})' if len(cases) else '—')
-        chart('Negative reasons (backend cases)',bars(summary,'feedback_reason','Cases',text='Display'),width=540,height=180,key='reasons',target='m_reason')
+        chart('Reasons for negative feedback (case logs)',bars(summary,'feedback_reason','Cases',text='Display'),width=540,height=180,key='reasons',target='m_reason')
     with c:
         linked=bridge.merge(cases[['feedback_id','question_category']],on='feedback_id',validate='many_to_one')
         if reason!='All':linked=linked.loc[linked.feedback_reason.eq(reason)]
@@ -377,19 +386,14 @@ def operations(tables,dates,grain):
         agg=latency.groupby('period').latency_ms.agg(Average='mean',P50='median',P95=lambda v:v.quantile(.95))/1000
         fig=go.Figure()
         for col in agg:fig.add_scatter(x=agg.index,y=agg[col],name=col,mode='lines+markers')
-        chart(f'Technical latency ({grain.lower()}, seconds)',add_latency_reference(fig),height=220,key='latency')
+        chart(f'Technical latency ({grain.lower()}, seconds)',add_latency_reference(fig),height=195,key='latency')
     with b:
         tokens=ops.groupby('period')[['input_tokens','output_tokens']].sum().reset_index()
         fig=px.bar(tokens,x='period',y=['input_tokens','output_tokens'],barmode='group',color_discrete_sequence=COLOURS)
-        chart('Resources · token usage',fig,height=220,key='tokens')
-    a,b=st.columns([4,8])
-    with a:
-        alerts=pd.DataFrame({'Severity':['Critical','Warning'],'Alerts':[ops.critical_alerts.sum(),ops.warning_alerts.sum()]})
-        chart('Reliability · service alerts (illustrative)',bars(alerts,'Severity','Alerts',COLOURS[2]),height=120,key='alerts')
-    with b:
-        review=ops.groupby('period')[['llm_judge_flagged','human_reviewed']].sum().reset_index()
-        chart('Monitoring · evaluation and review activity',px.bar(review,x='period',y=['llm_judge_flagged','human_reviewed'],barmode='group',color_discrete_sequence=COLOURS),height=120,key='reviewactivity')
-    st.caption(f'Input {ops.input_tokens.sum():,} · Output {ops.output_tokens.sum():,} tokens. Reviewed {int(ops.human_reviewed.sum())}/{len(q)} conversation rows ({pct(ops.human_reviewed.sum()/len(q))}); Judge flags {int(ops.llm_judge_flagged.sum())}. Not the Beta evaluation cohort.')
+        chart('Resources · token usage',fig,height=195,key='tokens')
+    alerts=pd.DataFrame({'Severity':['Critical','Warning'],'Alerts':[ops.critical_alerts.sum(),ops.warning_alerts.sum()]})
+    chart('Service alerts (illustrative)',bars(alerts,'Severity','Alerts',COLOURS[2]),height=115,key='alerts')
+    st.caption(f'Input {ops.input_tokens.sum():,} · Output {ops.output_tokens.sum():,} tokens. Service fixtures are separate from the evaluation dataset. Manual review requirements: KIV pending Post-Ops.')
 
 
 def beta_filters(facts,index):
@@ -480,6 +484,10 @@ def beta_page(index):
 
 def detail_page(detail):
     kind,payload=detail
+    if kind=='review_detail':
+        import sys
+        from src.review_dashboard import detail
+        detail(sys.modules[__name__],payload);return
     if kind=='answerability_detail':
         import sys
         from src.answerability_overview import render_detail
@@ -588,16 +596,18 @@ def detail_page(detail):
                     st.write(f'**{key}:** {value}')
 
 def render_application(legacy):
-    st.set_page_config(page_title='Parent Portal & Sprout AI Analytics',page_icon='🌱',layout='wide',initial_sidebar_state='expanded')
+    st.set_page_config(page_title='Parent Portal & iSprout AI Analytics',page_icon='🌱',layout='wide',initial_sidebar_state='expanded')
     st.html((APP/'src/business_report.css').read_text())
     embedded=st.query_params.get('report_embed')=='1'
     requested=int(st.query_params.get('page',5 if st.query_params.get('section')=='beta' else 0))
+    requested={5:7,6:4}.get(requested,requested)
     if 'report_page' not in st.session_state or embedded:st.session_state.report_page=max(0,min(7,requested))
+    st.session_state.report_page={5:7,6:4}.get(st.session_state.report_page,st.session_state.report_page)
     page=st.session_state.report_page
     if not embedded:
         with st.sidebar:
-            st.markdown('### PARENT PORTAL\n& SPROUT AI')
-            for group,indices in [('MAIN DASHBOARD',[0,1,2,3,4,7]),('BETA ANALYTICS',range(5,7))]:
+            st.markdown('### PARENT PORTAL\n& iSPROUT AI')
+            for group,indices in [('MAIN DASHBOARD',[0,1,2,3,7,4])]:
                 st.caption(group)
                 for i in indices:st.button(PAGES[i],key=f'report_nav_{i}',width='stretch',type='primary' if i==page else 'secondary',on_click=goto,args=(i,))
             st.caption('Synthetic design prototype\nNo production data')
@@ -633,7 +643,7 @@ def render_application(legacy):
             a,b=st.columns([4,1]);a.subheader(PAGES[page]);b.markdown('**MOCK DATA — FOR DESIGN REVIEW**')
             st.caption(PURPOSES[page])
         tables=legacy.load_dashboard_tables(legacy.dashboard_data_root())
-        if page<5:
+        if page<4:
             bounds=legacy._available_date_bounds(tables)
             st.session_state.report_date_bounds=bounds
             a,b,c,d=st.columns([3,2,2,2],vertical_alignment='bottom')
@@ -653,22 +663,32 @@ def render_application(legacy):
                 elif page==2:needs(tables,dates,grain)
                 elif page==3:feedback(tables,dates)
                 else:operations(tables,dates,grain)
-        elif page==7:
+        elif page in (4,7):
             import sys
-            from src.answerability_overview import render
-            render(sys.modules[__name__])
+            from src import review_dashboard as review
+            if page==7:review.answerability(sys.modules[__name__])
+            else:review.operations(sys.modules[__name__],tables,legacy)
         else:
             beta_page(page)
         with st.container(key='report_footer'):
             a,b,c,d=st.columns([5,2,2,2] if page==0 else [5,2,2,.01])
             a.caption('Single-click charts/cells to filter. Full matrices and definitions: Metric Dictionary. Synthetic samples only.')
-            if page==7:
-                from src.answerability_overview import open_dictionary
+            if page in (4,7):
                 import sys
-                b.button('Metric Dictionary',width='stretch',on_click=open_dictionary,args=(sys.modules[__name__],))
+                from src.review_dashboard import open_view
+                b.button('Targets & definitions',width='stretch',on_click=open_view,args=(sys.modules[__name__],'definitions'))
+                if page==7:
+                    from src.review_model import data as review_data
+                    from src.answerability_model import select_data
+                    units,evals=review_data()
+                    if len(st.session_state.get('rv_dates',()))==2:
+                        signals,_=select_data(units,evals,st.session_state.rv_dates,st.session_state.get('rv_version','mock-v1'),st.session_state.get('rv_phase','All'),st.session_state.get('rv_agent','All'))
+                        c.button('Safety & gap signals',width='stretch',on_click=open_view,args=(sys.modules[__name__],'signals',signals))
             else:
                 b.button('Metric Dictionary',width='stretch',on_click=open_detail,args=('dictionary',None))
-            if c.button('Clear all selections',width='stretch',on_click=clear):pass
+                from src.review_dashboard import open_view
+                import sys
+                c.button('GA assessment',width='stretch',on_click=open_view,args=(sys.modules[__name__],'ga'))
             if page==0:d.button('Portal event evidence',width='stretch',on_click=lambda:open_detail('events',st.session_state.portal_evidence))
     for key in ('m_dates','m_grain','b_age','b_round'):
         if key in st.session_state:store[key]=st.session_state[key]
