@@ -11,6 +11,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from src import dashboard_extensions as x
 from src.response_outcomes import response_outcome_figure
+from src.benchmarks import reference_lines,benchmark_help,add_latency_reference,SLO_NOTE
 from src.report_model import (beta_sources,case_facts,filter_beta,beta_kpis,agent_rates,
                               dimension_matrix,main_feedback,DIMENSIONS)
 
@@ -97,9 +98,19 @@ def bars(data,label,value,colour=COLOURS[0],text=None):
 def counts(data,column,label='Count'):
     return data.groupby(column,dropna=False).size().rename(label).reset_index()
 
-def metrics(items):
+def metrics(items,references=None):
     cols=st.columns(len(items))
-    for col,(title,value,note) in zip(cols,items):col.metric(title,value,help=note)
+    for i,(col,(title,value,note)) in enumerate(zip(cols,items)):
+        reference=(references or {}).get(i)
+        if references:
+            with col.container(key=f'benchmark_card_{i}'):
+                col_note=note+('\n\n'+benchmark_help(reference[0]) if reference else '')
+                st.metric(title,value,help=col_note)
+                if reference:
+                    lines=reference_lines(*reference)
+                    st.html('<div class="benchmark-reference">'+'<br>'.join(html.escape(line) for line in lines)+'</div>')
+        else:col.metric(title,value,help=note)
+
 
 def pct(value):return f'{value:.1%}' if value is not None and pd.notna(value) else '—'
 
@@ -216,32 +227,32 @@ def portal(tables,dates,grain):
     metrics([(n,f'{summary[k]:,.0f}' if k!='average_engagement_seconds' else f'{summary[k]:.1f}s',h) for n,k,h in [
         ('Unique portal users','unique_users','Distinct GA users in the date selection.'),('First-time users','first_time_users','Existing first-login flag.'),
         ('Returning users','returning_users','Existing returning-user definition.'),('Page views','page_views','Recorded page_view events.'),
-        ('Engagement / session','average_engagement_seconds','Existing engagement-seconds/session denominator.')]])
+        ('Engagement / session','average_engagement_seconds','Existing engagement-seconds/session denominator.')]],references={4:('engagement',summary['average_engagement_seconds'])})
     a,c=st.columns([5,7])
     trend=x.aggregate_portal_usage(events,grain)
     with a:
         fig=go.Figure()
         for field,name,color in [('unique_users','Unique users',COLOURS[0]),('page_views','Page views',COLOURS[1])]:
             fig.add_scatter(x=trend.period,y=trend[field],mode='lines+markers',name=name,line_color=color)
-        chart(f'{grain} usage trend',fig,width=435,height=275,key='portaltrend')
+        chart(f'{grain} usage trend',fig,width=435,height=255,key='portaltrend')
     with c:
         heat=x.portal_activity_heatmap(events)
         heat.columns=heat.columns.astype(str)
-        matrix('Page views by weekday / hour (SGT)',heat,height=275,cell_targets=('m_day','m_hour'),compact=True)
+        matrix('Page views by weekday / hour (SGT)',heat,height=255,cell_targets=('m_day','m_hour'),compact=True)
     audience,a,b=st.columns([2,5,5])
     with audience:
         mix=x.portal_user_mix(events)
         fig=go.Figure()
         for _,row in mix.iterrows():fig.add_bar(x=[row['share']],y=['Users'],name=row.user_type,orientation='h',text=f'{row.user_count:.0f}')
         fig.update_layout(barmode='stack');fig.update_xaxes(tickformat='.0%',range=[0,1])
-        chart('New / returning',fig,width=195,height=195,key='audience')
+        chart('New / returning',fig,width=195,height=180,key='audience')
     action_labels={'child_card_select':'Select child profile','resource_card_click':'Open resource card','view_health_plan':'View Health Plan','view_personalised_recommendations':'View recommendations','complete_lq':'Complete lifestyle questionnaire'}
     with a:
         actions=events.loc[events.event_name.isin(action_labels)].copy();actions['Action']=actions.event_name.map(action_labels)
-        chart('Recorded portal actions',bars(counts(actions,'Action'),'Action','Count'),width=790,height=195,key='actions',target='m_action')
+        chart('Recorded portal actions',bars(counts(actions,'Action'),'Action','Count'),width=790,height=180,key='actions',target='m_action')
     with b:
         resources=events.loc[events.event_name.eq('resource_card_click')].copy()
-        chart('Resource clicks by pillar',bars(counts(resources,'content_pillar'),'content_pillar','Count'),width=540,height=195,key='pillars',target='m_pillar')
+        chart('Resource clicks by pillar',bars(counts(resources,'content_pillar'),'content_pillar','Count'),width=540,height=180,key='pillars',target='m_pillar')
     selected=st.session_state.get('m_action','All')
     evidence_events=events if selected=='All' else events.loc[events.event_name.map(action_labels).eq(selected)]
     if st.session_state.get('m_hour') is not None:
@@ -256,21 +267,21 @@ def usage(tables,dates,grain,legacy):
     if selected!='All':
         route=routes.loc[routes.entry_point.eq(selected)]
         values['entries']=route.entry_sessions.sum();values['active']=route.active_chat_sessions.sum()
-    metrics([('Entered sessions',number(values['entries']),'Entered sessions; selected route when present.'),('Started sessions',number(values['active']),'Entered sessions with a message, same route scope.'),('Session conversion',fraction(values['active'],values['entries']),'Started / entered SESSIONS. Not user-based SU-01.'),('Messages sent',number(values['messages']),'Daily export; all routes.'),('Messages / conversation',number(values['depth'],2),'Daily export, all routes.')])
+    metrics([('Entered sessions',number(values['entries']),'Entered sessions; selected route when present.'),('Started sessions',number(values['active']),'Entered sessions with a message, same route scope.'),('Session conversion',fraction(values['active'],values['entries']),'Started / entered SESSIONS. Not user-based SU-01.'),('Messages sent',number(values['messages']),'Daily export; all routes.'),('Messages / conversation',number(values['depth'],2),'Daily export, all routes.')],references={2:('conversion',values['active']/values['entries'] if values['entries'] else None)})
     a,b,c=st.columns([3,4.5,4.5])
     with a:
         funnel=x.engagement_funnel(events)
-        chart('Portal-to-Sprout funnel (unique users)',go.Figure(go.Funnel(y=funnel.stage,x=funnel.users,textinfo='value+percent initial',marker_color=COLOURS)),height=225,key='funnel')
+        chart('Portal-to-Sprout funnel (unique users)',go.Figure(go.Funnel(y=funnel.stage,x=funnel.users,textinfo='value+percent initial',marker_color=COLOURS)),height=205,key='funnel')
     with b:
         fig=go.Figure()
         for field,name,color in [('entry_sessions','Entered',COLOURS[1]),('active_chat_sessions','Started',COLOURS[0])]:fig.add_bar(y=routes.entry_point.map(legacy._human_label),x=routes[field],orientation='h',name=name,customdata=routes[['entry_point']],marker_color=color)
-        fig.update_layout(barmode='group');chart('Entry-point performance (sessions)',fig,height=225,key='routes',target='m_route',axis='customdata')
-    with c:activity(daily,grain,500,225)
+        fig.update_layout(barmode='group');chart('Entry-point performance (sessions)',fig,height=205,key='routes',target='m_route',axis='customdata')
+    with c:activity(daily,grain,500,205)
     a,b=st.columns([4,8])
     with a:
-        inputs=x.question_input_types(events);chart('Question input type (GA messages)',px.bar(inputs,x='input_type',y='message_count',text='message_count',color_discrete_sequence=COLOURS,labels={'message_count':'Messages','input_type':'Input type'}),height=210,key='input')
+        inputs=x.question_input_types(events);chart('Question input type (GA messages)',px.bar(inputs,x='input_type',y='message_count',text='message_count',color_discrete_sequence=COLOURS,labels={'message_count':'Messages','input_type':'Input type'}),height=195,key='input')
     with b:
-        intensity=x.conversation_intensity(q);chart('Conversation intensity (log sessions)',px.bar(intensity,x='intensity',y='conversations',text='conversations',color_discrete_sequence=COLOURS,labels={'conversations':'Sessions','intensity':'Conversation length'}),height=210,key='intensity')
+        intensity=x.conversation_intensity(q);chart('Conversation intensity (log sessions)',px.bar(intensity,x='intensity',y='conversations',text='conversations',color_discrete_sequence=COLOURS,labels={'conversations':'Sessions','intensity':'Conversation length'}),height=195,key='intensity')
     sessions=q.conversation_id.nunique() if 'conversation_id' in q else q.session_id.nunique();users=q.user_id_anonymised.nunique()
     st.caption(f'Log: {users} users · {sessions} sessions · {len(q)} messages ({number(len(q)/users,2) if users else "—"}/user; {number(len(q)/sessions,2) if sessions else "—"}/session). Funnel: distinct users. Conversion: eligible route sessions. Input: GA messages. No verified GA↔log join.')
     st.session_state.journey_summary=pd.DataFrame([{'Measure':'Session conversion','Value':fraction(values['active'],values['entries']),'Population':selected},{'Measure':'Daily messages','Value':values['messages'],'Population':'All routes'},{'Measure':'Conversation-log messages','Value':len(q),'Population':'Separate log'}])
@@ -348,28 +359,28 @@ def feedback(tables,dates):
 
 def operations(tables,dates,grain):
     _,q,_=filtered(tables,dates);ops=x.operational_demo(q)
-    st.caption('ILLUSTRATIVE — no production uptime, API, billing or review feed. Full assumptions and review denominator in Dictionary.')
+    st.caption('ILLUSTRATIVE — no production uptime, API, billing or review feed. '+SLO_NOTE)
     if ops.empty:st.info('No synthetic records in this period.');return
     latency=x.operational_latency_samples(q);values=latency.latency_ms
-    metrics([('Availability',pct(ops.availability.mean()),'Illustrative calendar mean'),('API error rate',pct(ops.api_error_rate.mean()),'Illustrative calendar mean'),('P95 latency',f'{values.quantile(.95)/1000:.2f}s','Existing synthetic request samples'),('Total tokens',f'{ops.input_tokens.sum()+ops.output_tokens.sum():,}','Input + output tokens'),('Estimated cost',f'US${ops.estimated_cost_usd.sum():.2f}','Assumed rates; not billing')])
+    metrics([('Availability',pct(ops.availability.mean()),'Illustrative calendar mean'),('API error rate',pct(ops.api_error_rate.mean()),'Illustrative calendar mean'),('P95 latency',f'{values.quantile(.95)/1000:.2f}s','Existing synthetic request samples'),('Total tokens',f'{ops.input_tokens.sum()+ops.output_tokens.sum():,}','Input + output tokens'),('Estimated cost',f'US${ops.estimated_cost_usd.sum():.2f}','Assumed rates; not billing')],references={0:('availability',ops.availability.mean()),1:('api_error',ops.api_error_rate.mean()),2:('p95_latency',values.quantile(.95)/1000)})
     ops['period']=x.time_bucket(ops.date,grain);latency['period']=x.time_bucket(latency.timestamp,grain)
     a,b=st.columns([7,5])
     with a:
         agg=latency.groupby('period').latency_ms.agg(Average='mean',P50='median',P95=lambda v:v.quantile(.95))/1000
         fig=go.Figure()
         for col in agg:fig.add_scatter(x=agg.index,y=agg[col],name=col,mode='lines+markers')
-        chart(f'Technical latency ({grain.lower()}, seconds)',fig,height=260,key='latency')
+        chart(f'Technical latency ({grain.lower()}, seconds)',add_latency_reference(fig),height=240,key='latency')
     with b:
         tokens=ops.groupby('period')[['input_tokens','output_tokens']].sum().reset_index()
         fig=px.bar(tokens,x='period',y=['input_tokens','output_tokens'],barmode='group',color_discrete_sequence=COLOURS)
-        chart('Resources · token usage',fig,height=260,key='tokens')
+        chart('Resources · token usage',fig,height=240,key='tokens')
     a,b=st.columns([4,8])
     with a:
         alerts=pd.DataFrame({'Severity':['Critical','Warning'],'Alerts':[ops.critical_alerts.sum(),ops.warning_alerts.sum()]})
-        chart('Reliability · service alerts (illustrative)',bars(alerts,'Severity','Alerts',COLOURS[2]),height=155,key='alerts')
+        chart('Reliability · service alerts (illustrative)',bars(alerts,'Severity','Alerts',COLOURS[2]),height=140,key='alerts')
     with b:
         review=ops.groupby('period')[['llm_judge_flagged','human_reviewed']].sum().reset_index()
-        chart('Monitoring · evaluation and review activity',px.bar(review,x='period',y=['llm_judge_flagged','human_reviewed'],barmode='group',color_discrete_sequence=COLOURS),height=155,key='reviewactivity')
+        chart('Monitoring · evaluation and review activity',px.bar(review,x='period',y=['llm_judge_flagged','human_reviewed'],barmode='group',color_discrete_sequence=COLOURS),height=140,key='reviewactivity')
     st.caption(f'Input {ops.input_tokens.sum():,} · Output {ops.output_tokens.sum():,} tokens. Reviewed {int(ops.human_reviewed.sum())}/{len(q)} conversation rows ({pct(ops.human_reviewed.sum()/len(q))}); Judge flags {int(ops.llm_judge_flagged.sum())}. Not the Beta evaluation cohort.')
 
 

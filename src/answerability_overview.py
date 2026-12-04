@@ -3,6 +3,7 @@ import pandas as pd
 import streamlit as st
 from src.report_model import beta_sources,case_facts,filter_beta,beta_kpis,dimension_matrix
 from src.response_outcomes import response_outcome_figure
+from src.benchmarks import uat_figure,UAT_NOTE,SAFETY_NOTE
 
 REVIEW_FIELDS={'Judge flagged':'judgeAnyFail','Reviewed flags':'reviewedFailure','Human confirmed':'humanConfirmed','Lead confirmed':'leadConfirmed','Pending review':'pending','Judge/Human disagreement':'judgeHumanDisagreement','Judge/Lead disagreement':'judgeLeadDisagreement'}
 
@@ -55,22 +56,31 @@ def render(ui):
     with a:
         with st.container(border=True,key='visual_ins_outcomes'):
             st.html('<div class="visual-title">Response Outcome Distribution · proposed</div>')
-            fig=response_outcome_figure(scope);fig.update_layout(height=145)
+            fig=response_outcome_figure(scope);fig.update_layout(height=130)
             widget=f'plot_ins_outcomes_{st.session_state.get("report_epoch",0)}'
             st.plotly_chart(fig,width='stretch',key=widget,selection_mode='points',on_select=lambda:ui.selection(widget,'ins_outcome','customdata'),config=dict(displayModeBar=False,scrollZoom=False,doubleClick=False))
     with b:
         table=scope.pivot_table(index='topic',columns='finalResponseOutcome',values='questionId',aggfunc='nunique',fill_value=0)
-        ui.matrix('Topic × Response Outcome',table,height=145,compact=True,cell_targets=('ins_topic','ins_outcome'))
+        ui.matrix('Topic × Response Outcome',table,height=130,compact=True,cell_targets=('ins_topic','ins_outcome'))
     with c:
         themes=scope.groupby('subtopic').agg(Questions=('questionId','nunique'),Candidates=('knowledgeGapCandidateFlag','sum')).sort_values(['Candidates','Questions'],ascending=False)
         # Full native matrix: internal scrolling retains every theme.
-        ui.matrix('Specific Themes & Potential Knowledge Gaps',themes,height=145)
+        ui.matrix('Specific Themes & Potential Knowledge Gaps',themes,height=130)
     a,b,c=st.columns([3.5,4.3,4.2])
     with a:
         bars=handling.groupby('Reason').questionId.nunique().rename('Cases').reset_index()
         ui.chart('Fallback / Handling Reasons · proposed',ui.bars(bars,'Reason','Cases',ui.COLOURS[2]),height=185,key='ins_handling',target='ins_reason')
     with b:
-        ui.matrix('Agent × Accuracy / Quality / Safety',dimension_matrix(scope,e),index='Agent',height=185,target='ins_agent',compact=True)
+        with st.container(border=True,key='matrix_Agent × Accuracy / Quality / Safety'):
+            st.html('<div class="visual-title">Agent × Accuracy / Quality / Safety</div>')
+            data=dimension_matrix(scope,e)
+            st.session_state.setdefault('report_matrices',{})['Agent × Accuracy / Quality / Safety']=data.copy()
+            widget=f'uat_agent_matrix_{st.session_state.get("report_epoch",0)}'
+            def selected_agent():
+                points=st.session_state[widget].selection.points
+                if points and points[-1]['customdata'][0]!='Historical UAT threshold':
+                    st.session_state.ins_agent=points[-1]['customdata'][0]
+            st.plotly_chart(uat_figure(data),width='stretch',key=widget,selection_mode='points',on_select=selected_agent,config=dict(displayModeBar=False,scrollZoom=False,doubleClick=False))
     with c:
         linked=drivers.loc[drivers.questionId.isin(selected.questionId)]
         table=linked.pivot_table(index='Reason',columns='Agent',values='questionId',aggfunc='nunique',fill_value=0)
@@ -78,4 +88,4 @@ def render(ui):
         ui.matrix('Failure Root Causes × Agent · source tags',table,height=185,cell_targets=('ins_driver','ins_agent'),compact=True,row_labels={'Incomplete / unsupported guidance':'Unsupported guidance','Unsafe / under-qualified guidance':'Unsafe guidance','LP target contradictions':'LP contradictions','Personalisation issues':'Personalisation','Source / citation issues':'Source / citation'})
     stats={label:int((scope[field] & scope.eligible).sum()) if label in ['Judge flagged','Reviewed flags','Pending review'] else int(scope[field].sum()) for label,field in REVIEW_FIELDS.items()}
     ui.matrix('Judge vs Human / Lead Review · overlapping groups',pd.DataFrame([stats],index=['Cases']),height=90,top_margin=44,cell_targets=('ins_unused','ins_review'),compact=True)
-    st.caption(f'{len(scope)} synthetic questions; evidence selection {len(selected)}. Tags/review groups overlap; tags are not confirmed causes. Candidates are not confirmed gaps. Safe refusal ≠ failure. Reasons: {reason}; cause: {driver}; review: {review}.')
+    st.caption(UAT_NOTE+' '+SAFETY_NOTE+'  \n'+f'{len(scope)} synthetic questions; evidence selection {len(selected)}. Tags/review groups overlap; tags are not confirmed causes. Candidates are not confirmed gaps. Safe refusal ≠ failure. Reasons: {reason}; cause: {driver}; review: {review}.')

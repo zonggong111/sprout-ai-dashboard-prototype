@@ -36,4 +36,18 @@ header[data-testid="stHeader"],.stAppToolbar,[data-testid="stToolbar"]{display:n
 .st-key-report_canvas button p{font-size:13px;line-height:1.2}
 .st-key-report_footer{margin-top:2px}
 .st-key-case_evidence [data-testid="stDataFrame"]{border:1px solid var(--line)}
+/* Keep Streamlit's native reopen control accessible despite hidden app chrome.
+   Streamlit 1.63 mounts it inside both the header and toolbar. */
+body:has(.st-key-report_host) header[data-testid="stHeader"]:has([data-testid="stExpandSidebarButton"]),
+body:has(.st-key-report_host) header[data-testid="stHeader"]:has([data-testid="stSidebarCollapsedControl"]){display:block!important;background:transparent!important;width:48px;height:48px;pointer-events:none;z-index:1001}
+body:has(.st-key-report_host) header:has([data-testid="stExpandSidebarButton"]) [data-testid="stToolbar"],
+body:has(.st-key-report_host) header:has([data-testid="stSidebarCollapsedControl"]) [data-testid="stToolbar"]{display:flex!important;pointer-events:none;background:transparent}
+body:has(.st-key-report_host) header .stAppDeployButton,
+body:has(.st-key-report_host) header .stMainMenu,
+body:has(.st-key-report_host) header .stToolbarActions{display:none!important}
+[data-testid="stExpandSidebarButton"],[data-testid="stSidebarCollapsedControl"]{display:flex!important;visibility:visible!important;opacity:1!important;position:fixed!important;top:8px!important;left:8px!important;z-index:1002!important;background:#18364f!important;border-radius:4px;pointer-events:auto!important;min-width:36px;min-height:36px}
+[data-testid="stExpandSidebarButton"] *,[data-testid="stSidebarCollapsedControl"] *{color:#fff!important}
+.st-key-report_canvas [class*="st-key-benchmark_card_"]{background:white;border:1px solid var(--line);border-top:3px solid var(--teal);padding:5px 8px;min-height:102px;gap:2px}
+.st-key-report_canvas [class*="st-key-benchmark_card_"] [data-testid="stMetric"]{border:0;padding:0;background:transparent;min-height:0}
+.benchmark-reference{font-size:11px;line-height:1.25;color:#6d624c;white-space:normal;overflow-wrap:normal}
 </style>
