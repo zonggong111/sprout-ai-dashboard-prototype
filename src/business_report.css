@@ -47,7 +47,9 @@ body:has(.st-key-report_host) header .stMainMenu,
 body:has(.st-key-report_host) header .stToolbarActions{display:none!important}
 [data-testid="stExpandSidebarButton"],[data-testid="stSidebarCollapsedControl"]{display:flex!important;visibility:visible!important;opacity:1!important;position:fixed!important;top:8px!important;left:8px!important;z-index:1002!important;background:#18364f!important;border-radius:4px;pointer-events:auto!important;min-width:36px;min-height:36px}
 [data-testid="stExpandSidebarButton"] *,[data-testid="stSidebarCollapsedControl"] *{color:#fff!important}
-.st-key-report_canvas [class*="st-key-benchmark_card_"]{background:white;border:1px solid var(--line);border-top:3px solid var(--teal);padding:5px 8px;min-height:102px;gap:2px}
+.st-key-report_canvas [class*="st-key-benchmark_card_"]{background:white;border:1px solid var(--line);border-top:3px solid var(--teal);padding:5px 8px;min-height:140px;gap:2px}
 .st-key-report_canvas [class*="st-key-benchmark_card_"] [data-testid="stMetric"]{border:0;padding:0;background:transparent;min-height:0}
-.benchmark-reference{font-size:11px;line-height:1.25;color:#6d624c;white-space:normal;overflow-wrap:normal}
+.benchmark-reference{font-size:13px;line-height:1.2;white-space:normal;overflow-wrap:normal}
+.benchmark-value{color:#E58A18;font-size:13px;font-weight:700;line-height:1.2}
+.benchmark-difference,.benchmark-secondary{font-size:13px;font-weight:600;line-height:1.2;color:#46525c}
 </style>

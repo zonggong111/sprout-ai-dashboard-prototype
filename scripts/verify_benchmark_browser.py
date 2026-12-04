@@ -10,13 +10,13 @@ import pyarrow.ipc as ipc
 from playwright.sync_api import sync_playwright,expect
 from streamlit.proto.ForwardMsg_pb2 import ForwardMsg
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from src.benchmarks import reference_lines,cell_status
+from src.benchmarks import reference_lines,ORANGE,NEUTRAL
 from src.report_model import beta_sources,case_facts,dimension_matrix
 URL=os.environ.get('VERIFY_URL','http://localhost:8509')
 OUT=Path(__file__).resolve().parents[1]/'outputs/benchmarks';OUT.mkdir(exist_ok=True,parents=True)
 EXPECTED=[['47','17','30','211','96.6s'],['91','66','72.5% (66/91)','116','1.76'],['101','18','77'],['32','22','6','4','18.8% (6/32)'],['99.8%','0.3%','2.02s','125,370','US$0.28'],['40','45.0% (18/40)','7','12','2'],['39','35.9% (14/39)','4','28.6% (4/14)','4'],['39 / 40','7 / 40','14 / 39','28.6% (4/14)']]
 expect.set_options(timeout=25000)
-results={'url':URL,'layouts':[],'interactions':[],'platform_note':'Host macOS Chrome, two reference viewports. Actual Windows/Edge and PBIX not executed.'};evidence=[]
+results={'url':URL,'layouts':[],'interactions':[],'platform_note':'Host macOS Chrome, two reference viewports. Actual Windows/Edge and PBIX not executed.'};evidence=[];tables=[]
 if os.environ.get('VERIFY_INTERACTIONS_ONLY'):
  previous=OUT/('cloud_validation.json' if URL.startswith('https') else 'local_validation.json')
  if previous.exists():results=json.loads(previous.read_text())
@@ -76,6 +76,7 @@ def receive(raw):
   msg=ForwardMsg();msg.ParseFromString(raw)
   if msg.WhichOneof('type')=='delta' and msg.delta.HasField('new_element') and msg.delta.new_element.WhichOneof('type')=='dataframe':
    d=ipc.open_stream(io.BytesIO(msg.delta.new_element.dataframe.arrow_data.data)).read_all().to_pandas()
+   tables.append(d)
    if 'Case ID' in d:evidence.append(d)
  except Exception:pass
 
@@ -97,10 +98,43 @@ with sync_playwright() as p:
   try:root(page);break
   except AssertionError:page.wait_for_timeout(250)
  f=navigate(page,0)
+ expect(f.locator('.benchmark-reference').first).to_contain_text('63.8% (30/47)')
+ expect(f.locator('.benchmark-reference').nth(1).locator('.benchmark-difference')).to_have_css('color','rgb(70, 82, 92)')
+ expect(f.locator('.benchmark-reference').first.locator('.benchmark-value')).to_have_css('font-size','13px')
+ expect(f.locator('.benchmark-reference').first.locator('.benchmark-value')).to_have_css('color','rgb(229, 138, 24)')
+ for grain in ['Day','Month','Week']:
+  choose(f,'Time granularity',grain);expect(f.locator('.visual-title',has_text=grain+' usage trend')).to_be_visible();page.wait_for_timeout(1000)
+  trend=f.locator('.st-key-visual_portaltrend .js-plotly-plot').evaluate('e=>({shapes:e.layout.shapes||[],names:e.data.map(t=>t.name)})')
+  assert trend['names']==['Unique users','Page views'] and len(trend['shapes'])==(1 if grain=='Week' else 0)
+  if grain=='Week':assert trend['shapes'][0]['y0']==15 and trend['shapes'][0]['line']['width']==3 and trend['shapes'][0]['line']['color']==ORANGE
+ passed('15 users/week exact line is weekly only; returning and duration comparisons remain neutral')
  plot=f.locator('.st-key-visual_pillars .js-plotly-plot');i=plot.evaluate('e=>e.data[0].y.indexOf("Sleep Well")');bar(page,f,'pillars',index=i);expect(f.get_by_role('combobox',name='Content pillar',exact=True)).to_have_value('Sleep Well')
- actual=float(f.get_by_test_id('stMetricValue').nth(4).inner_text().rstrip('s'));expect(f.locator('.benchmark-reference')).to_have_text(' '.join(reference_lines('engagement',actual)),use_inner_text=True);passed('Portal pillar cross-filter recalculates illustrative peer difference');clear(page,f,0)
+ actual=float(f.get_by_test_id('stMetricValue').nth(4).inner_text().rstrip('s'));expect(f.locator('.benchmark-reference').nth(1)).to_have_text(' '.join(reference_lines('engagement',actual)),use_inner_text=True);passed('Portal pillar cross-filter recalculates illustrative peer difference');clear(page,f,0)
  f=navigate(page,1);bar(page,f,'routes',index=3);expect(f.get_by_test_id('stMetricValue').first).not_to_have_text('91')
- active=float(f.get_by_test_id('stMetricValue').nth(1).inner_text());entered=float(f.get_by_test_id('stMetricValue').first.inner_text());expect(f.locator('.benchmark-reference')).to_have_text(' '.join(reference_lines('conversion',active/entered)),use_inner_text=True);passed('Entry-route selection recalculates conversion baseline difference');clear(page,f,1)
+ active=float(f.get_by_test_id('stMetricValue').nth(1).inner_text());entered=float(f.get_by_test_id('stMetricValue').first.inner_text());expect(f.locator('.benchmark-reference').first).to_have_text(' '.join(reference_lines('conversion',active/entered)),use_inner_text=True);passed('Entry-route selection recalculates conversion baseline difference');clear(page,f,1)
+ f=navigate(page,3)
+ expect(f.locator('.benchmark-reference')).to_contain_text('3.8 pp above reference')
+ expect(f.locator('.benchmark-difference')).to_have_css('color','rgb(196, 61, 50)')
+ marker=f.locator('.st-key-benchmark_card_4 .js-plotly-plot').evaluate('e=>e.layout.shapes[0].x0');assert marker==.15
+ assert not f.locator('.st-key-visual_mix .js-plotly-plot').evaluate('e=>e.layout.shapes?.length||0')
+ f.get_by_role('button',name='Metric Dictionary',exact=True).click();expect(f.get_by_role('combobox',name='Reference analysis',exact=True)).to_be_visible()
+ end=time.time()+15
+ while time.time()<end:
+  if any('Metric ID' in d and 'FQ-BINARY-NEGATIVE' in set(d['Metric ID'].dropna()) for d in tables):break
+  page.wait_for_timeout(100)
+ else:raise AssertionError('Binary negative definition missing from Metric Dictionary')
+ choose(f,'Reference analysis','Benchmark References');expect(f.get_by_role('combobox',name='Benchmark / research reference',exact=True)).to_be_visible()
+ expect(f.get_by_text('Current feedback context:',exact=False)).to_contain_text('21.4% (6/28)')
+ choose(f,'Benchmark / research reference','EXT-MALAYSIA-NEGATIVE · Malaysia HIV-prevention chatbot')
+ expect(f.get_by_text('Participant denominator, not individual ratings.',exact=False)).to_be_visible()
+ layout(page,f,'1366x768_benchmark_dictionary')
+ f.get_by_role('button',name='Back to report',exact=True).click();expect(f.get_by_test_id('stMetricValue').first).to_have_text('32')
+ date=f.get_by_test_id('stDateInput')
+ for unit,value in [('month','06'),('day','01')]:
+  segment=date.get_by_role('spinbutton',name=unit+', Reporting dates (source UTC) end date',exact=True);segment.fill(value);segment.press('ArrowRight')
+ f.get_by_role('heading',name='Feedback & Quality',exact=True).click();expect(f.get_by_test_id('stMetricValue').first).to_have_text('0');expect(f.locator('.benchmark-reference')).to_contain_text('Difference: N/A')
+ assert not f.get_by_test_id('stException').count();clear(page,f,3)
+ passed('Negative-share comparison, binary 6/28 definition, linked research dictionary and zero denominator')
  f=navigate(page,4);choose(f,'Time granularity','Month');expect(f.locator('.visual-title',has_text='Technical latency (month, seconds)')).to_be_visible();layout(page,f,'1366x768_operations_month')
  date=f.get_by_test_id('stDateInput');date.get_by_role('spinbutton',name='month, Reporting dates (source UTC) end date',exact=True).fill('06');date.get_by_role('spinbutton',name='month, Reporting dates (source UTC) end date',exact=True).press('ArrowRight');date.get_by_role('spinbutton',name='day, Reporting dates (source UTC) end date',exact=True).fill('07');date.get_by_role('spinbutton',name='day, Reporting dates (source UTC) end date',exact=True).press('ArrowRight');f.get_by_role('heading',name='Operations & AI Quality',exact=True).click();expect(f.get_by_test_id('stMetricValue').nth(3)).not_to_have_text('125,370');page.wait_for_timeout(1200)
  values=f.get_by_test_id('stMetricValue').all_text_contents()
@@ -110,12 +144,14 @@ with sync_playwright() as p:
  assert max(latency['p95'])<2,latency
  passed('Date and Month filters update all SLO differences; P95 reference remains visible above low-latency samples');clear(page,f,4)
  f=navigate(page,7);plot=f.locator('[class*="st-key-matrix_Agent"] .js-plotly-plot');expect(plot).to_be_visible()
- q,e=beta_sources();facts=case_facts(q,e);expected=dimension_matrix(facts,e).set_index('Agent');observed=plot.evaluate('e=>({labels:e.data[1].text,keys:e.data[1].customdata,z:e.data[0].z})')
- assert observed['labels'][:3]==['≤20%','≤20%','≤2%']
+ q,e=beta_sources();facts=case_facts(q,e);expected=dimension_matrix(facts,e).set_index('Agent');observed=plot.evaluate('e=>({labels:e.data[2].text,keys:e.data[2].customdata,z:e.data[0].z})')
+ assert observed['labels'][:3]==['<b>TBC</b>']*3 and observed['z'][0]==[None]*3
  for n,(agent,dimension) in enumerate(observed['keys'][3:],start=3):
   raw=expected.loc[agent,dimension];assert str(raw).split('%')[0]+'%' in observed['labels'][n] if '%' in raw else observed['labels'][n]=='N/A'
-  assert observed['z'][n//3][n%3]=={'within':1,'outside':2,'missing':0}[cell_status(raw,dimension)]
- passed('Historical threshold row and unrounded failure-rate formatting preserve every agent n/N')
+  fraction=raw.rsplit(' ',1)[-1].split('/')
+  expected_rate=int(fraction[0])/int(fraction[1]) if len(fraction)==2 and int(fraction[1]) else None
+  assert observed['z'][n//3][n%3]==expected_rate
+ passed('Pending orange reference row preserves intensity and every original agent n/N')
  index=next(i for i,v in enumerate(observed['keys']) if v==['Information Agent','Accuracy']);plot.locator('.scatterlayer .points .point').nth(index).click(force=True);expect(f.get_by_role('combobox',name='Agent',exact=True)).to_have_value('Information Agent');expect(f.get_by_test_id('stMetricValue').first).to_have_text('9 / 9')
  # Reference row is presentation only and must not become an agent filter.
  page.wait_for_timeout(1000);plot.locator('.scatterlayer .points .point').first.click(force=True);page.wait_for_timeout(700);expect(f.get_by_role('combobox',name='Agent',exact=True)).to_have_value('Information Agent')
@@ -125,7 +161,7 @@ with sync_playwright() as p:
   page.wait_for_timeout(100)
  else:raise AssertionError('Agent did not filter evidence')
  f.get_by_role('button',name='Back to report',exact=True).click();expect(f.get_by_role('button',name='View Cases',exact=True)).to_be_visible();clear(page,f,7);choose(f,'Question ID','BQ-009');expect(f.get_by_test_id('stMetricValue').first).to_have_text('0 / 1');page.wait_for_timeout(1000)
- observed=plot.evaluate('e=>({labels:e.data[1].text,z:e.data[0].z})');assert observed['labels'][3]=='N/A' and observed['z'][1][0]==0;layout(page,f,'1366x768_missing_evaluation');passed('Agent click filters real evidence; reference row inert; missing Accuracy is grey N/A');clear(page,f,7)
+ observed=plot.evaluate('e=>({labels:e.data[2].text,z:e.data[0].z,missing:e.data[1].z})');assert observed['labels'][3]=='N/A' and observed['z'][1][0] is None and observed['missing'][1][0]==1;layout(page,f,'1366x768_missing_evaluation');passed('Agent click filters real evidence; reference row inert; missing Accuracy is grey N/A');clear(page,f,7)
  for index,key,expected_first in [(2,'topics','101'),(3,'reasons','32'),(5,'beta_outcomes','18'),(6,'agentrates','21')]:
   f=navigate(page,index)
   if index==2:bar(page,f,'topics',index=0);expect(f.get_by_test_id('stMetricValue').first).not_to_have_text('101')

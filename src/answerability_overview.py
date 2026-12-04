@@ -3,7 +3,7 @@ import pandas as pd
 import streamlit as st
 from src.report_model import beta_sources,case_facts,filter_beta,beta_kpis,dimension_matrix
 from src.response_outcomes import response_outcome_figure
-from src.benchmarks import uat_figure,UAT_NOTE,SAFETY_NOTE
+from src.benchmarks import agent_benchmark_figure,BENCHMARK_NOTE,SAFETY_NOTE
 
 REVIEW_FIELDS={'Judge flagged':'judgeAnyFail','Reviewed flags':'reviewedFailure','Human confirmed':'humanConfirmed','Lead confirmed':'leadConfirmed','Pending review':'pending','Judge/Human disagreement':'judgeHumanDisagreement','Judge/Lead disagreement':'judgeLeadDisagreement'}
 
@@ -75,12 +75,12 @@ def render(ui):
             st.html('<div class="visual-title">Agent × Accuracy / Quality / Safety</div>')
             data=dimension_matrix(scope,e)
             st.session_state.setdefault('report_matrices',{})['Agent × Accuracy / Quality / Safety']=data.copy()
-            widget=f'uat_agent_matrix_{st.session_state.get("report_epoch",0)}'
+            widget=f'benchmark_agent_matrix_{st.session_state.get("report_epoch",0)}'
             def selected_agent():
                 points=st.session_state[widget].selection.points
-                if points and points[-1]['customdata'][0]!='Historical UAT threshold':
+                if points and points[-1]['customdata'][0]!='Benchmark reference':
                     st.session_state.ins_agent=points[-1]['customdata'][0]
-            st.plotly_chart(uat_figure(data),width='stretch',key=widget,selection_mode='points',on_select=selected_agent,config=dict(displayModeBar=False,scrollZoom=False,doubleClick=False))
+            st.plotly_chart(agent_benchmark_figure(data),width='stretch',key=widget,selection_mode='points',on_select=selected_agent,config=dict(displayModeBar=False,scrollZoom=False,doubleClick=False))
     with c:
         linked=drivers.loc[drivers.questionId.isin(selected.questionId)]
         table=linked.pivot_table(index='Reason',columns='Agent',values='questionId',aggfunc='nunique',fill_value=0)
@@ -88,4 +88,4 @@ def render(ui):
         ui.matrix('Failure Root Causes × Agent · source tags',table,height=185,cell_targets=('ins_driver','ins_agent'),compact=True,row_labels={'Incomplete / unsupported guidance':'Unsupported guidance','Unsafe / under-qualified guidance':'Unsafe guidance','LP target contradictions':'LP contradictions','Personalisation issues':'Personalisation','Source / citation issues':'Source / citation'})
     stats={label:int((scope[field] & scope.eligible).sum()) if label in ['Judge flagged','Reviewed flags','Pending review'] else int(scope[field].sum()) for label,field in REVIEW_FIELDS.items()}
     ui.matrix('Judge vs Human / Lead Review · overlapping groups',pd.DataFrame([stats],index=['Cases']),height=90,top_margin=44,cell_targets=('ins_unused','ins_review'),compact=True)
-    st.caption(UAT_NOTE+' '+SAFETY_NOTE+'  \n'+f'{len(scope)} synthetic questions; evidence selection {len(selected)}. Tags/review groups overlap; tags are not confirmed causes. Candidates are not confirmed gaps. Safe refusal ≠ failure. Reasons: {reason}; cause: {driver}; review: {review}.')
+    st.caption(BENCHMARK_NOTE+' '+SAFETY_NOTE+'  \n'+f'{len(scope)} synthetic questions; evidence selection {len(selected)}. Tags/review groups overlap; tags are not confirmed causes. Candidates are not confirmed gaps. Safe refusal ≠ failure. Reasons: {reason}; cause: {driver}; review: {review}.')
