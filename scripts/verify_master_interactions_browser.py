@@ -59,6 +59,7 @@ with sync_playwright() as p:
   choose(f,'Trend metric',metric);pg.wait_for_timeout(500)
  passed('Usage trend selects compatible single-unit measures')
  f.locator('.st-key-visual_features .barlayer .point').last.click(force=True);pg.wait_for_timeout(900)
+ expect(f.get_by_test_id('stMetricValue').nth(3)).not_to_have_text('211')
  assert int(f.get_by_test_id('stMetricValue').nth(3).inner_text())<211
  f.get_by_role('button',name='Clear filters',exact=True).click();pg.wait_for_timeout(700)
  expect(f.get_by_test_id('stMetricValue').nth(3)).to_have_text('211')
@@ -74,6 +75,7 @@ with sync_playwright() as p:
  f.get_by_role('button',name='Back to report',exact=True).click();passed('Original pages, system inclusion, supporting actions and full dictionary are accessible')
  f=nav(pg,1);old=f.get_by_test_id('stMetricValue').nth(4).inner_text()
  f.locator('.st-key-visual_routes .barlayer .point').last.click(force=True);pg.wait_for_timeout(800)
+ expect(f.get_by_test_id('stMetricValue').first).not_to_have_text('91')
  assert f.get_by_test_id('stMetricValue').nth(4).inner_text()==old
  passed('GA route filters linked sessions without changing separate backend-log depth')
  f=nav(pg,7);expect(f.get_by_test_id('stMetricValue').first).to_have_text('72')
@@ -96,8 +98,12 @@ with sync_playwright() as p:
  f=nav(pg,4)
  for agent in ['Information','Recommendation','Guardrail']:
   choose(f,'AI Function',agent);pg.wait_for_timeout(600)
-  criteria=f.locator('.js-plotly-plot').first.evaluate('e=>e.data.map(t=>t.name)')
-  assert set(criteria)==({'Safety'} if agent=='Guardrail' else {'Accuracy','Quality'}),(agent,criteria)
+  expected={'Safety'} if agent=='Guardrail' else {'Accuracy','Quality'};deadline=time.time()+30
+  while True:
+   criteria=f.locator('.js-plotly-plot').first.evaluate('e=>e.data.map(t=>t.name)')
+   if set(criteria)==expected or time.time()>deadline:break
+   pg.wait_for_timeout(300)
+  assert set(criteria)==expected,(agent,criteria)
   for grain in ['Day','Week','Month']:
    choose(f,'Time granularity',grain);pg.wait_for_timeout(500)
   layout(pg,f,'performance_'+agent)
@@ -110,6 +116,7 @@ with sync_playwright() as p:
  passed('Before/after comparison retains weighted counts and round-trip failed-case drillthrough')
  f.get_by_role('button',name='Investigate failures',exact=True).click();pg.wait_for_timeout(800)
  f.locator('.st-key-visual_review_failreasons .barlayer .point').last.click(force=True);pg.wait_for_timeout(700)
+ expect(f.get_by_test_id('stMetricValue').last).not_to_have_text('21')
  assert int(f.get_by_test_id('stMetricValue').last.inner_text())<21
  f.get_by_text('Components and criteria',exact=True).click();layout(pg,f,'reason_filter_dimensions')
  f.get_by_role('button',name='View case',exact=True).click();expect(f.get_by_role('heading',name='Actual Question and Response',exact=True)).to_be_visible();f.get_by_role('button',name='Back to report',exact=True).click();pg.wait_for_timeout(600)

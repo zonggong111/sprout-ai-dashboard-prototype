@@ -219,6 +219,7 @@ def operations(ui,tables,legacy):
 
 
 def detail(ui,payload):
+ restore()
  kind,data=payload
  a,b=st.columns([6,1]);a.subheader({'signals':'Safety Rules & Potential Information Gaps','logchecks':'Content Checks — Separate Conversation Logs','case':'Actual Question and Response','catalog':'Metric Dictionary','comparison':'Compare Reporting Periods','definitions':'Metric Definitions & Provisional Targets','ga':'GA Metric Assessment'}[kind]);
  if kind=='case' and data.get('_parent_compare') is not None:b.button('Back to comparison',on_click=ui.open_detail,args=('review_detail',('comparison',data['_parent_compare'])),width='stretch')
@@ -318,6 +319,7 @@ def detail(ui,payload):
   if show_reasons:
    from src.beta_framework import config
    select('Failure category',['All',*config()['issues'],'Unclassified / not supplied'],'rv_reason',help='Configurable proposed issue codebook. Select any category, including those outside the top six. Explicit tags only; source cases can have multiple tags.')
+  remember()
   render_dictionary(ui,height=265 if show_reasons else 335)
 
 
