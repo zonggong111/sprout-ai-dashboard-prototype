@@ -66,4 +66,16 @@ body:has(.st-key-report_host) header .stToolbarActions{display:none!important}
 
 /* Service cards need less blank space, preserving the existing chart dimensions. */
 .st-key-service_operations [class*="st-key-benchmark_card_"]{min-height:110px!important}
+/* Native information buttons stay open until dismissed; no custom popup logic. */
+[class*="st-key-info_heading_"]{gap:0!important}
+[class*="st-key-info_heading_"] [data-testid="stHorizontalBlock"]{gap:4px!important;align-items:center}
+[class*="st-key-info_heading_"] [data-testid="stColumn"]:first-child{flex:1 1 auto!important;width:auto!important}
+[class*="st-key-info_heading_"] [data-testid="stColumn"]:last-child{flex:0 0 26px!important;width:26px!important;min-width:26px!important}
+[class*="st-key-info_heading_"] p{margin:0;font-size:14px;line-height:1.2}
+[class*="st-key-info_heading_"] [data-testid="stPopover"] button{min-height:22px!important;height:22px!important;min-width:22px!important;padding:0!important;border:0;background:transparent;color:#507084}
+[data-testid="stPopoverBody"]{width:min(510px,calc(100vw - 40px))!important;max-width:calc(100vw - 40px)!important;padding:18px!important}
+[data-testid="stPopoverBody"] p{font-size:16px!important;line-height:1.5!important}
+[data-testid="stPopoverBody"] h3{font-size:19px!important;line-height:1.25!important}
+[role="tooltip"]{width:480px!important;max-width:calc(100vw - 40px)!important}
+[role="tooltip"] p{font-size:16px!important;line-height:1.45!important}
 </style>

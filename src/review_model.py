@@ -5,7 +5,7 @@ from src import answerability_model as m
 from src import beta_framework as framework
 
 OUTCOMES=framework.OUTCOMES
-OUTCOME_DISPLAY=framework.DISPLAY
+OUTCOME_DISPLAY={**framework.DISPLAY,OUTCOMES[2]:'Safety / scope decline',OUTCOMES[3]:'Possible information gap',OUTCOMES[4]:'Other unanswered'}
 DEFAULT_VERSION=framework.DEFAULT_VERSION
 TIME_SERIES_VERSION=framework.TIME_SERIES_VERSION
 VERSIONS=[DEFAULT_VERSION,TIME_SERIES_VERSION]

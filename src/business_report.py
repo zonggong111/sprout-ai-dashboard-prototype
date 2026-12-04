@@ -73,9 +73,8 @@ def selection(key,target,axis='y'):
 def chart(title,figure,width=440,height=225,key=None,target=None,axis='y',help_id=None):
     with st.container(border=True,key=f'visual_{key or title}'):
         from src.ga_assessment import help_text
-        info=help_text(help_id or key or title)
-        if info:st.markdown('**'+title+'**',help=info)
-        else:st.html(f'<div class="visual-title">{html.escape(title)}</div>')
+        from src.presentation_help import title as info_title
+        info_title(title,key=help_id or key or title)
         figure.update_layout(height=height,autosize=True,
             dragmode=False,
             font=dict(family='Arial, Helvetica, sans-serif',size=13,color='#253746'),
@@ -111,13 +110,13 @@ def counts(data,column,label='Count'):
 
 def metrics(items,references=None):
     from src.ga_assessment import help_text
-    items=[(title,value,note+('\n\n'+help_text(title) if help_text(title) else '')) for title,value,note in items]
+    items=[(title,value,'**'+title+'**\n\n'+(help_text(title) or note)) for title,value,note in items]
     cols=st.columns(len(items))
     for i,(col,(title,value,note)) in enumerate(zip(cols,items)):
         reference=(references or {}).get(i)
         if references:
             with col.container(key=f'benchmark_card_{i}'):
-                col_note=note+('\n\n'+benchmark_help(reference[0]) if reference else '')
+                col_note=note
                 st.metric(title,value,help=col_note)
                 if reference:
                     st.html('<div class="benchmark-reference">'+reference_markup(*reference)+'</div>')
@@ -143,12 +142,14 @@ def selector(title,column,data,key):
     options=['All',*sorted(data[column].dropna().unique().tolist())]
     if key in st.session_state and st.session_state[key] not in options:del st.session_state[key]
     initial=st.session_state.get('saved_controls',{}).get(key,st.session_state.get('slicer_defaults',{}).get(key,'All'))
-    return st.selectbox(title,options,index=options.index(initial) if initial in options else 0,key=key)
+    from src.presentation_help import control
+    return st.selectbox(title,options,index=options.index(initial) if initial in options else 0,key=key,help=control('Pillar' if title=='Content pillar' else 'Topic'))
 
 def evidence(data,columns,id_column,title='Case evidence',height=185):
     with st.container(key='case_evidence'):
         head,action=st.columns([7,2],vertical_alignment='center')
-        head.markdown(f'**{title} — {data[id_column].nunique() if id_column in data else len(data)} records**')
+        from src.presentation_help import title as info_title
+        with head:info_title(f'{title} — {data[id_column].nunique() if id_column in data else len(data)} records',key={2:'PN-E01',3:'PF-E01',4:'FI-E01',7:'AA-E01'}.get(st.session_state.report_page,'AA-E01'))
         cols=[c for c in columns if c in data]
         identity=hashlib.sha256('|'.join(data[id_column].astype(str)).encode()).hexdigest()[:12]
         selection_state=st.dataframe(data[cols],height=height,width='stretch',hide_index=True,
@@ -206,16 +207,16 @@ def matrix(title,data,target=None,index=None,height=155,cell_targets=None,compac
             else:st.session_state[target]={'Judge flags':'All','Human confirmed':'Human-confirmed','Lead confirmed':'Lead-confirmed'}.get(labels[ri],labels[ri]) if target=='b_review' else labels[ri]
         with st.container(border=True,key=f'matrix_{title}'):
             from src.ga_assessment import help_text
-            if help_text(title):st.markdown('**'+title+'**',help=help_text(title))
-            else:st.html(f'<div class="visual-title">{html.escape(title)}{(' · core statuses' if title=='Judge vs Human / Lead review' else f' · top {limit}') if len(frame)>len(rows) else ''}</div>')
+            from src.presentation_help import title as info_title
+            info_title(title,key=title)
             fig.update_layout(height=height,margin=dict(l=86 if compact else 85 if title=='Child age × topic' else 140,r=8,t=top_margin,b=4),font=dict(family='Arial, Helvetica, sans-serif',size=12),paper_bgcolor='white',plot_bgcolor='white',dragmode=False,clickmode='event+select')
             fig.update_xaxes(tickfont_size=10 if compact else 12,automargin=True);fig.update_yaxes(tickfont_size=11,automargin=True)
             st.plotly_chart(fig,width='stretch',key=widget,on_select=changed,selection_mode='points',config=dict(displayModeBar=False,scrollZoom=False,doubleClick=False,responsive=False))
     else:
         with st.container(border=True,key=f'matrix_{title}'):
             from src.ga_assessment import help_text
-            if help_text(title):st.markdown('**'+title+'**',help=help_text(title))
-            else:st.html(f'<div class="visual-title">{html.escape(title)}</div>')
+            from src.presentation_help import title as info_title
+            info_title(title,key=title)
             display=data.copy()
             if title=='Agent × evaluation dimension':display['Agent']=display.Agent.str.replace(' Agent','',regex=False)
             numeric=display.select_dtypes(include='number').columns
@@ -259,19 +260,19 @@ def needs(tables,dates,grain):
     scoped=q if topic=='All' else q.loc[q.primary_topic.eq(topic)]
     repeated=tables['repeated_question_clusters'].copy()
     if topic!='All':repeated=repeated.loc[repeated.primary_topic.eq(topic)]
-    metrics([('Questions in selected dates',len(scoped),'Unique source question records in selected date and topic scope.'),('Recurring Question Groups · all dates',len(repeated),'Undated source-group export: topic filters apply, reporting dates cannot be verified.'),('Questions with Similar Meaning · all dates',int(repeated.number_of_similar_questions.sum()),'Original exported similar-question group counts across all historical dates. Groups may overlap; this is not a distinct question-ID total or selected-period volume.')])
+    metrics([('Questions in selected dates',len(scoped),'Unique source question records in selected date and topic scope.'),('Recurring Question Groups',len(repeated),'Undated source-group export: topic filters apply, reporting dates cannot be verified.'),('Questions with Similar Meaning',int(repeated.number_of_similar_questions.sum()),'Original exported similar-question group counts across all historical dates. Groups may overlap; this is not a distinct question-ID total or selected-period volume.')])
     a,b=st.columns([5,7])
-    with a:chart('Most Common Topics · selected dates',bars(counts(q,'primary_topic').nlargest(8,'Count'),'primary_topic','Count'),height=195,key='topics',target='m_topic')
+    with a:chart('Most Common Topics',bars(counts(q,'primary_topic').nlargest(8,'Count'),'primary_topic','Count'),height=195,key='topics',target='m_topic')
     with b:
         top=repeated.nlargest(5,'number_of_similar_questions')
         fig=bars(top,'representative_question','number_of_similar_questions');fig.update_traces(customdata=top.sort_values('number_of_similar_questions')[['representative_question']])
-        chart('Recurring Questions · top 5, all historical dates',fig,height=195,key='clusters',target='m_cluster',axis='customdata')
+        chart('Recurring Questions',fig,height=195,key='clusters',target='m_cluster',axis='customdata')
     a,b=st.columns([4,8])
     with a:
         selected=[topic] if topic!='All' else q.primary_topic.value_counts().head(3).index.tolist()
         trend=x.aggregate_topic_trend(q,selected,grain)
         fig=px.line(trend,x='period',y='query_count',color='primary_topic',markers=True,color_discrete_sequence=COLOURS)
-        chart(f'Topic trend by {grain.lower()} · selected dates',fig,height=225,key='topictrend')
+        chart(f'Topic Demand by {grain}',fig,height=225,key='topictrend')
     with b:
         data=scoped.copy();cluster=st.session_state.get('m_cluster','All')
         if cluster!='All':
@@ -279,8 +280,8 @@ def needs(tables,dates,grain):
             ids={item.strip() for value in found.get('query_ids',pd.Series(dtype=str)).astype(str) for item in value.split('|')}
             data=data.loc[data.query_id.isin(ids)]
         data=data.rename(columns={'query_id':'Case ID','user_query':'Parent Question','ai_response':'AI Response','primary_topic':'Topic'})
-        evidence(data,['Case ID','Parent Question','AI Response','Topic'],'Case ID','Actual Questions and Responses · selected dates',height=220)
-    st.caption('Topics, trends and question records follow selected dates. Recurring groups have no source date and cover all historical records; group selection shows linked records within your chosen dates. Content checks are under Answerability.')
+        evidence(data,['Case ID','Parent Question','AI Response','Topic'],'Case ID','Actual Questions and Responses',height=220)
+    st.caption('Topic charts and question records follow reporting dates. Recurring groups cover historical records without source dates. Content checks remain under Answerability.')
 
 
 def feedback(tables,dates):
@@ -299,11 +300,11 @@ def feedback(tables,dates):
     a,b,c=st.columns([3,5,4])
     with a:
         fig=px.bar(types.value_counts().rename_axis('Type').reset_index(name='Submissions'),x='Type',y='Submissions',text='Submissions',color_discrete_sequence=COLOURS)
-        chart('Feedback received (GA)',fig,width=320,height=180,key='mix')
+        chart('Feedback Received',fig,width=320,height=180,key='mix')
     with b:
         summary=bridge.groupby('feedback_reason').feedback_id.nunique().rename('Cases').reset_index()
         summary['Display']=summary.Cases.map(lambda v:f'{v} ({v/cases.feedback_id.nunique():.0%})' if len(cases) else '—')
-        chart('Reasons for negative feedback (case logs)',bars(summary,'feedback_reason','Cases',text='Display'),width=540,height=180,key='reasons',target='m_reason')
+        chart('Reasons for Negative Feedback',bars(summary,'feedback_reason','Cases',text='Display'),width=540,height=180,key='reasons',target='m_reason')
     with c:
         linked=bridge.merge(cases[['feedback_id','question_category']],on='feedback_id',validate='many_to_one')
         if reason!='All':linked=linked.loc[linked.feedback_reason.eq(reason)]
@@ -438,7 +439,9 @@ def detail_page(detail):
     a,b=st.columns([6,1],vertical_alignment='center');a.subheader('Metric Dictionary / Source Validation' if kind=='dictionary' else 'Case Evidence Drillthrough')
     b.button('Back to report',width='stretch',on_click=close_detail)
     if kind=='events':
-        st.caption('GA-shaped events only. Action / pillar selections are not joined to conversation cases.')
+        from src.presentation_help import title as info_title
+        info_title('Original Portal Records',key='Original events')
+        st.caption('Portal events only. These records are separate from conversation cases.')
         st.dataframe(payload,height=560,width='stretch',hide_index=True)
     elif kind=='overview_cases':
         st.caption('Synthetic Beta cases only. Selections follow verified QuestionID relationships; no join to Main workbook aggregates. Select a row, then Open case details.')
@@ -529,6 +532,8 @@ def detail_page(detail):
                     {'Measure':'Review backlog / final failure status','Calculation':'Not calculable from Main exports','Status':'Unavailable, not replaced with zero'}
                 ]),height=440,width='stretch',hide_index=True)
     else:
+        from src.presentation_help import title as info_title
+        info_title('About This Case',key='PN-E01' if st.session_state.report_page==2 else 'PF-E01')
         st.caption('Entirely synthetic case. Full source text is retained; scroll within this evidence area.')
         with st.container(height=560,border=True):
             st.markdown('#### Parent Question');st.write(payload.get('Parent Question',payload.get('user_query','Not provided')))
@@ -591,15 +596,15 @@ def render_application(legacy):
             st.session_state.report_date_bounds=bounds
             a,b,c,d=st.columns([3,2,2,2],vertical_alignment='bottom')
             defaults=st.session_state.get('saved_controls',st.session_state.slicer_defaults)
-            with a:dates=st.date_input('Reporting dates (source UTC)',value=defaults.get('m_dates',bounds),min_value=bounds[0],max_value=bounds[1],key='m_dates',help='Existing source calendar uses UTC dates. The portal weekday/hour Matrix displays Singapore Time coordinates.')
+            with a:dates=st.date_input('Reporting dates (source UTC)',value=defaults.get('m_dates',bounds),min_value=bounds[0],max_value=bounds[1],key='m_dates',help=__import__('src.presentation_help',fromlist=['control']).control('Dates'))
             dates=tuple(dates) if dates and len(dates)==2 else bounds
-            with b:grain=st.selectbox('Time granularity',['Day','Week','Month'],index=['Day','Week','Month'].index(defaults.get('m_grain','Week')),key='m_grain')
+            with b:grain=st.selectbox('Time granularity',['Day','Week','Month'],index=['Day','Week','Month'].index(defaults.get('m_grain','Week')),key='m_grain',help=__import__('src.presentation_help',fromlist=['control']).control('Granularity'))
             if page==0:
                 with c:selector('Content pillar','content_pillar',tables['cleaned_ga_events'],'m_pillar')
             elif page==2:
                 with c:selector('Topic','primary_topic',tables['cleaned_conversations'],'m_topic')
             else:c.caption('Date applies to compatible sources.')
-            with d:st.button('Clear filters',on_click=clear,width='stretch')
+            with d:st.button('Clear filters',on_click=clear,width='stretch',help=__import__('src.presentation_help',fromlist=['control']).control('Clear filters'))
             with st.container(key=f'report_page_{page}'):
                 if page==0:portal(tables,dates,grain)
                 elif page==1:usage(tables,dates,grain,legacy)

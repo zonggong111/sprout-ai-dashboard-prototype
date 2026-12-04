@@ -3,6 +3,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+from src.presentation_help import control
 from src import portal_model as p
 
 def render(ui,tables,dates,grain,legacy):
@@ -11,18 +12,18 @@ def render(ui,tables,dates,grain,legacy):
  route=st.session_state.get('m_route','All');scope=sessions if route=='All' else sessions.loc[sessions['Entry route'].eq(route)]
  entries=len(scope);sent=int(scope['Send after entry'].sum());messages=int(events.event_name.eq('chat_message_sent').sum())
  conv=q.conversation_id.nunique() if 'conversation_id' in q else q.session_id.nunique()
- ui.metrics([('Recorded entry sessions',entries,'Distinct user+session keys with a recorded chat-entry flag. Route selection applies to this cohort.'),('Entry sessions with Send',sent,'Sessions with a Send event after entry, same user+session. Not confirmed delivery or a defined conversation-start event.'),('Entry-to-Send rate',ui.fraction(sent,entries),'Ordered Send-after-entry sessions / eligible entry sessions, not a user conversion rate.'),('Recorded Send events',messages,'All-route chat_message_sent events in the selected dates. Tracking specification attaches this to the Send button; successful submission remains unverified.'),('Questions / conversation · logs',ui.number(len(q)/conv,2) if conv else 'N/A','Separate backend-log question rows / distinct conversation IDs. GA route selection does not filter unrelated backend logs.')])
+ ui.metrics([('Sessions That Opened iSprout AI',entries,'Distinct user+session keys with a recorded chat-entry flag. Route selection applies to this cohort.'),('Sessions That Led to a Send Event',sent,'Sessions with a Send event after entry, same user+session. Not confirmed delivery or a defined conversation-start event.'),('Entry-to-Send Rate',ui.fraction(sent,entries),'Ordered Send-after-entry sessions / eligible entry sessions, not a user conversion rate.'),('Send Button Clicks',messages,'All-route chat_message_sent events in the selected dates. Tracking specification attaches this to the Send button; successful submission remains unverified.'),('Average Questions per Conversation',ui.number(len(q)/conv,2) if conv else 'N/A','Separate backend-log question rows / distinct conversation IDs. GA route selection does not filter unrelated backend logs.')])
  a,b,c=st.columns([3,4.5,4.5])
  with a:
   fig=go.Figure(go.Funnel(y=funnel.Stage,x=funnel.Users,textinfo='value+percent initial',marker_color=ui.COLOURS))
-  ui.chart('Recorded user journey · ordered events',fig,height=180,key='funnel')
+  ui.chart('User Journey to iSprout AI',fig,height=180,key='funnel')
  with b:
   routes=sessions.groupby('Entry route').agg(Entries=('Session','size'),Sends=('Send after entry','sum')).reset_index()
   fig=go.Figure()
   for field,label,color in [('Entries','Entry sessions',ui.COLOURS[1]),('Sends','Send after entry',ui.COLOURS[0])]:fig.add_bar(y=routes['Entry route'].map(legacy._human_label),x=routes[field],orientation='h',name=label,customdata=routes[['Entry route']],marker_color=color)
-  fig.update_layout(barmode='group');ui.chart('Entry routes · linked sessions',fig,height=180,key='routes',target='m_route',axis='customdata')
+  fig.update_layout(barmode='group');ui.chart('Chat Engagement by Entry Point',fig,height=180,key='routes',target='m_route',axis='customdata')
  with c:
-  metric=st.selectbox('Activity measure',['Chat-entry sessions','Send events'],key='journey_activity_metric')
+  metric=st.selectbox('Activity measure',['Chat-entry sessions','Send events'],key='journey_activity_metric',help=control('Activity measure'))
   freq={'Day':'D','Week':'W-SUN','Month':'M'}[grain];work=events.copy();work['period']=pd.to_datetime(work.event_timestamp,utc=True).dt.tz_localize(None).dt.to_period(freq).dt.start_time
   rows=[]
   for date,g in work.groupby('period'):
@@ -34,9 +35,9 @@ def render(ui,tables,dates,grain,legacy):
  a,b=st.columns([4,8])
  with a:
   inputs=ui.x.question_input_types(events)
-  ui.chart('Typed and suggested questions',px.bar(inputs,x='input_type',y='message_count',text='message_count',color_discrete_sequence=ui.COLOURS,labels={'message_count':'Events','input_type':'Input method'}),height=165,key='input')
+  ui.chart('Typed Questions and Suggested Replies',px.bar(inputs,x='input_type',y='message_count',text='message_count',color_discrete_sequence=ui.COLOURS,labels={'message_count':'Events','input_type':'Input method'}),height=165,key='input')
  with b:
   intensity=ui.x.conversation_intensity(q)
-  ui.chart('Questions per conversation · logs',px.bar(intensity,x='intensity',y='conversations',text='conversations',color_discrete_sequence=ui.COLOURS),height=165,key='intensity')
+  ui.chart('Questions per Conversation',px.bar(intensity,x='intensity',y='conversations',text='conversations',color_discrete_sequence=ui.COLOURS),height=165,key='intensity')
  st.caption('Funnel: same user/session, ordered portal visit → AI entry → Send event. Conversation-start and confirmed-delivery events remain unavailable. Typed/suggested counts use explicit mock tags, not subtraction. Backend conversations and GA events remain separate.')
  st.session_state.journey_summary=pd.DataFrame([{'Measure':'Ordered entry-to-Send sessions','Value':ui.fraction(sent,entries),'Population':route},{'Measure':'Send events','Value':messages,'Population':'All GA-shaped routes'},{'Measure':'Questions','Value':len(q),'Population':'Separate backend logs'}])

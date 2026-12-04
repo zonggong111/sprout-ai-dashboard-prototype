@@ -7,6 +7,7 @@ import streamlit as st
 from src import answerability_model as m
 from src import review_model as r
 from src import ga_assessment as ga
+from src.presentation_help import title as info_title,control
 
 CONTROL_KEYS=['rv_dates','rv_grain','rv_agent','rv_version','rv_phase','rv_topic','rv_outcome','rv_reason','rv_dimension','rv_ops_view','rv_answer_view','rv_failure_view','rv_performance_view','rv_finding_source']
 
@@ -29,6 +30,8 @@ def remember():
 
 def select(label,values,key,**kwargs):
  if key in st.session_state and st.session_state[key] not in values:st.session_state[key]=values[0]
+ names={'Time granularity':'Granularity','AI Function':'Function','Topic':'Topic','Evaluation measure':'Measure','How the question was handled':'Outcome','Finding source':'Finding source','Example dataset':'Example dataset','Test / service stage':'Stage','Failure category':'Failure category'}
+ kwargs['help']=control(names.get(label,label)) or kwargs.get('help')
  return st.selectbox(label,values,key=key,**kwargs)
 
 def filters(ops=False):
@@ -52,11 +55,11 @@ def filters(ops=False):
  st.session_state.rv_active_date_key=date_key
  def dates_changed():
   if st.session_state.get('rv_active_date_key')==date_key:st.session_state.rv_dates=tuple(st.session_state.get(date_key,default))
- with a:dates=st.date_input('Reporting dates (source UTC)',value=st.session_state.rv_dates,min_value=earliest,max_value=latest,key=date_key,on_change=dates_changed,help='Freely choose start/end dates. Questions define the population; assessments are latest available by the selected end date. Initial dates contain the selected synthetic Beta examples.')
+ with a:dates=st.date_input('Reporting dates (source UTC)',value=st.session_state.rv_dates,min_value=earliest,max_value=latest,key=date_key,on_change=dates_changed,help=control('Dates'))
  if len(dates)==2:st.session_state.rv_dates=tuple(dates)
  with b:grain=select('Time granularity',['Day','Week','Month'],'rv_grain',index=1 if 'rv_grain' not in st.session_state else 0)
- with c:agent=select('AI Function',['All',*sorted(u.loc[u.criteria_version.eq(version)].agent.unique())],'rv_agent',help='The component assigned for assessment, sometimes called an agent. No alias between different source agent labels is assumed.')
- with d:st.button('Clear filters',on_click=reset,width='stretch')
+ with c:agent=select('AI Function',['All',*sorted(u.loc[u.criteria_version.eq(version)].agent.unique())],'rv_agent',help=control('Function'))
+ with d:st.button('Clear filters',on_click=reset,width='stretch',help=control('Clear filters'))
  a,b,c=st.columns([4,5,3])
  if len(dates)!=2:st.info('Select both a start date and an end date.');return None
  cohort,ev=m.select_data(u,e,dates,version,phase,agent)
@@ -68,7 +71,7 @@ def filters(ops=False):
   if ops and st.session_state.get('rv_ops_view')=='Failure investigation':
    def layer_changed():st.session_state.rv_reason='All'
    select('Finding source',['LLM Judge','Human','Lead','Confirmed investigation'],'rv_finding_source',format_func=lambda v:{'LLM Judge':'AI checks (LLM Judge)','Human':'Manual marking','Lead':'Lead calibration','Confirmed investigation':'Confirmed investigation — unavailable'}[v],on_change=layer_changed)
-  else:st.caption('Synthetic Beta 2 framework only. Information / Recommendation: Accuracy, Quality. Guardrail: Safety. Actual dated-record validation pending.')
+  else:st.caption('Information and Recommendation: Accuracy and Quality. Guardrail: Safety. Examples only; original records await validation.')
  if topic!='All':cohort=cohort.loc[cohort.topic.eq(topic)]
  if not ops and outcome!='All':cohort=cohort.loc[cohort['Reporting outcome'].eq(outcome)]
  ev=ev.loc[ev.unit_id.isin(cohort.unit_id)]
@@ -78,7 +81,7 @@ def filters(ops=False):
  remember()
  return cohort,ev,tuple(dates),grain
 
-def title(text,help=None):st.markdown('**'+text+'**',help=help)
+def title(text,help=None):info_title(text,key='EP-K06' if text.startswith('All Required Checks Completed') else text)
 
 def case_data(u,e):
  # Full case detail retains independent historical source assessments; no review KPI is inferred.
@@ -96,7 +99,8 @@ def case_data(u,e):
 
 def cases(ui,u,e,height=205,parent=None):
  data=case_data(u,e)
- a,b=st.columns([6,1],vertical_alignment='center');a.markdown(f'**Actual Questions and Responses · {len(data)} pairs · {data["Conversation ID"].nunique()} conversations**',help='Synthetic examples only. Stable question/response ID; repeated wording is not deduplicated. Original text and independent source signals remain available in full case detail.')
+ a,b=st.columns([6,1],vertical_alignment='center')
+ with a:info_title(f'Actual Questions and Responses · {len(data)} pairs · {data["Conversation ID"].nunique()} conversations',key='FI-E01' if st.session_state.report_page==4 else 'AA-E01')
  identity=str(st.session_state.get('report_epoch',0))+'_'+str(st.session_state.report_page)
  event=st.dataframe(data[['Case ID','Conversation ID','Parent Question','AI Response','Topic','Reporting outcome','Agent','Date']],height=height,width='stretch',hide_index=True,on_select='rerun',selection_mode='single-row-required',key='review_cases_'+identity,row_height=30,column_config={'Conversation ID':st.column_config.TextColumn(width=160),'Agent':st.column_config.TextColumn('AI Function',width=140),'Parent Question':st.column_config.TextColumn(width=310),'AI Response':st.column_config.TextColumn(width=370),'Reporting outcome':st.column_config.TextColumn(width=220)})
  chosen=data.iloc[event.selection.rows[0]].to_dict() if event.selection.rows and event.selection.rows[0]<len(data) else None
@@ -114,13 +118,13 @@ def answerability(ui):
  if result is None:return
  u,e,dates,grain=result
  summary=r.outcome_counts(u);known=int(u['Fallback signal'].isin(['Yes','No']).sum());signals=int(u['Fallback signal'].eq('Yes').sum())
- ui.metrics([('Question-response pairs',len(u),'One unique question/response ID per turn. Final reporting unit pending business confirmation.'),('Unique conversations',u.conversation_id.nunique(),'Distinct conversation IDs, not question counts. Session boundary requires business confirmation.'),('Fully answered outcomes',int(summary.loc[r.OUTCOMES[0],'Questions']),'Explicit Answered tag only; Partly answered is separate. Final mixed-response precedence requires business confirmation.'),('Recorded fallback signals',f'{signals}/{known}' if known else 'N/A','Explicit fallback flag numerator / questions with a recorded flag. Signals may overlap Answered or other outcomes; absence of a primary fallback outcome does not prove absence of fallback handling.')])
+ ui.metrics([('Question-response pairs',len(u),'One unique question/response ID per turn. Final reporting unit pending business confirmation.'),('Unique conversations',u.conversation_id.nunique(),'Distinct conversation IDs, not question counts. Session boundary requires business confirmation.'),('Fully answered outcomes',int(summary.loc[r.OUTCOMES[0],'Questions']),'Explicit Answered tag only; Partly answered is separate. Final mixed-response precedence requires business confirmation.'),('Fallback Signals Recorded',f'{signals}/{known}' if known else 'N/A','Explicit fallback flag numerator / questions with a recorded flag. Signals may overlap Answered or other outcomes; absence of a primary fallback outcome does not prove absence of fallback handling.')])
  a,b=st.columns([4,7])
  with a:ui.matrix('How questions were handled',summary,target='rv_outcome',height=180,compact=True,row_labels=r.OUTCOME_DISPLAY)
  if view=='Response outcomes':
   with b:
    table=pd.crosstab(u.topic,u['Reporting outcome']).reindex(columns=r.OUTCOMES,fill_value=0)
-   table.columns=['Answered','Partial','Safe decline','Potential gap','Other unable','Undetermined']
+   table.columns=['Answered','Partly answered','Safety / scope<br>decline','Possible info<br>gap','Other<br>unanswered','Undetermined']
    short={'Healthy Eating / Nutrition':'Eating / nutrition','Growth & Development':'Growth / development','Wellbeing / Emotional Health':'Emotional health','Parent Portal Navigation':'Portal navigation','Physical Activity':'Physical activity','Health Navigation':'Health navigation','Screen Use':'Screen use'}
    ui.matrix('Answer outcomes by topic',table,target='rv_topic',height=180,compact=True,top_margin=36,row_labels=r.TOPIC_DISPLAY)
   cases_scope=u
@@ -161,8 +165,8 @@ def operations(ui,tables,legacy):
  view=st.segmented_control('Operations view',['Evaluation performance','Failure investigation','Service operations'],default=st.session_state.get('rv_ops_view','Evaluation performance'),key='rv_ops_view') or 'Evaluation performance'
  if view=='Service operations':
   bounds=legacy._available_date_bounds(tables);a,b,c=st.columns([3,2,2],vertical_alignment='bottom')
-  with a:dates=st.date_input('Reporting dates (source UTC)',value=bounds,min_value=bounds[0],max_value=bounds[1],key='service_dates')
-  with b:grain=st.selectbox('Time granularity',['Day','Week','Month'],index=1,key='service_grain')
+  with a:dates=st.date_input('Reporting dates (source UTC)',value=bounds,min_value=bounds[0],max_value=bounds[1],key='service_dates',help=control('Dates'))
+  with b:grain=st.selectbox('Time granularity',['Day','Week','Month'],index=1,key='service_grain',help=control('Granularity'))
   with c:st.button('Clear filters',on_click=lambda:st.session_state.update(service_dates=bounds,service_grain='Week'),width='stretch')
   if len(dates)==2:
    with st.container(key='service_operations'):ui.operations(tables,dates,grain)
@@ -172,14 +176,16 @@ def operations(ui,tables,legacy):
  u,e,dates,grain=result
  valid=e.loc[e.result.isin(['Pass','Fail'])];failed=valid.loc[valid.result.eq('Fail')];eligible=int(u.eligible.sum());evaluated=valid.unit_id.nunique()
  if view=='Evaluation performance':
-  ui.metrics([('Eligible question pairs',eligible,'Selected eligible question/response units.'),('AI-assessed questions',evaluated,'Unique units with any valid automated Judge assessment; not criterion count.'),('Assessment coverage',ui.fraction(evaluated,eligible),'Assessed distinct questions / eligible question units.'),('Passed criterion checks',int(valid.result.eq('Pass').sum()),'Current valid criterion evaluations; one question may have several criteria.'),('Failed criterion checks',len(failed),'Current failed criterion evaluations; distinct from failed-question count.')])
+  ui.metrics([('Eligible question pairs',eligible,'Selected eligible question/response units.'),('Questions Assessed',evaluated,'Unique units with any valid automated Judge assessment; not criterion count.'),('Assessment coverage',ui.fraction(evaluated,eligible),'Assessed distinct questions / eligible question units.'),('Passed criterion checks',int(valid.result.eq('Pass').sum()),'Current valid criterion evaluations; one question may have several criteria.'),('Failed criterion checks',len(failed),'Current failed criterion evaluations; distinct from failed-question count.')])
+  _,coverage_events=r.data();coverage_full=m.current(coverage_events,dates[1],st.session_state.rv_version).merge(u,on=['unit_id','agent'],validate='many_to_one');complete=r.coverage(u,coverage_full.loc[coverage_full.source.eq('LLM Judge')])
+  title(f'All Required Checks Completed: {complete["complete"]} of {complete["eligible"]} Questions')
   a,b=st.columns([7,4])
   with a:
-   title('AI Function Performance',help='Pass / (Pass + Fail), recalculated from all applicable records in each period. Automated evaluator (LLM Judge) results only. N/A is excluded, never counted as zero. Select one AI component for its trend. Provisional reference lines are not approved standards.')
+   title('AI Function Performance')
    st.plotly_chart(r.trend(e,grain,dates,st.session_state.get('review_targets'),height=245,criteria=[st.session_state.rv_dimension] if st.session_state.get('rv_dimension','All')!='All' else r.criteria_for(st.session_state.get('rv_agent','All'))),width='stretch',config=dict(displayModeBar=False))
   with b:
    mode=st.segmented_control('Performance table',['Selected period vs targets','By AI Function'],default='Selected period vs targets',key='rv_performance_view') or 'Selected period vs targets'
-   title('Selected-period performance',help='Criterion results, not unique questions. Pass / valid eligible criterion checks; targets remain provisional. N/A means no valid applicable results, including skipped/error cases; it is not a zero pass rate.')
+   title('Selected-period performance' if mode=='Selected period vs targets' else 'Performance by AI Function')
    table=r.period_targets(e,st.session_state.get('review_targets'),st.session_state.get('rv_agent','All')) if mode=='Selected period vs targets' else performance_table(u,e)
    if mode=='Selected period vs targets':
     display=table[['Measure','Passed / valid','Pass rate','Target · provisional','Status']].rename(columns={'Target · provisional':'Target*'})
@@ -189,7 +195,7 @@ def operations(ui,tables,legacy):
   targets=st.session_state.get('review_targets',r.TARGETS)
   target_labels=', '.join(f'{name} {value:.0%}' for name,value in targets.items())
   _,all_events=r.data();full=m.current(all_events,dates[1],st.session_state.rv_version).merge(u,on=['unit_id','agent'],validate='many_to_one');coverage=r.coverage(u,full.loc[full.source.eq('LLM Judge')])
-  st.caption(f'{len(valid)} selected criterion checks, not unique questions. {coverage["complete"]}/{coverage["eligible"]} pairs have all required checks. Intended future coverage: all eligible records. Actual historical coverage / dates pending. Orange lines: Beta references; production approval pending.')
+  st.caption(f'{len(valid)} individual evaluation checks are available. Historical coverage still needs source validation. Orange lines show Beta targets; production approval is pending.')
   a,b,c=st.columns([2,2,5]);a.button('Investigate failures',width='stretch',on_click=lambda:st.session_state.update(rv_ops_view='Failure investigation'));b.button('Compare periods',width='stretch',on_click=open_view,args=(ui,'comparison',dict(dates=dates,version=st.session_state.rv_version,agent=st.session_state.get('rv_agent','All'),topic=st.session_state.get('rv_topic','All'),criterion=st.session_state.get('rv_dimension','All'))));c.caption('Manual Quality Checks: KIV until Post-Ops requirements. LLM Judge is the AI-based response checker.')
  else:
   reason=st.session_state.get('rv_reason','All');layer=st.session_state.get('rv_finding_source','LLM Judge');links=m.reasons(e,layer)
@@ -210,7 +216,7 @@ def operations(ui,tables,legacy):
   else:
    with a:ui.chart('Affected AI components',ui.bars(ui.counts(scoped,'agent','Questions'),'agent','Questions'),height=145,key='review_failagents',target='rv_agent')
    with b:
-    title('Failed checks by evaluation measure',help='Selected-reason failed criterion checks / all valid checks for that criterion in the selected date, agent and topic population. Denominators exclude N/A, missing and errors.')
+    title('Failed checks by evaluation measure')
     st.dataframe(r.failure_dimensions(valid,selected),height=145,width='stretch',hide_index=True)
   st.caption(f'Source: {layer}. Category: {reason}. Bars count unique failed pairs per explicit tag; reasons can overlap. AI suggestions, manual findings and Lead results are separate; no final confirmation is inferred. Missing confirmed-investigation data is unavailable, not zero.')
   cases(ui,scoped,e.loc[e.unit_id.isin(ids)],height=105)
@@ -236,9 +242,9 @@ def detail(ui,payload):
   if saved.get('identity')!=identity:saved={**defaults,'identity':identity}
   a,b,c=st.columns([4,4,2])
   earliest=units.service_date.min().date();latest=units.service_date.max().date()
-  with a:before=st.date_input('Before reporting dates',value=saved['before'],min_value=earliest,max_value=latest,key='compare_before')
-  with b:after=st.date_input('After reporting dates',value=saved['after'],min_value=earliest,max_value=latest,key='compare_after')
-  with c:grain=st.selectbox('Time granularity',['Day','Week','Month'],index=1,key='compare_grain')
+  with a:before=st.date_input('Before reporting dates',value=saved['before'],min_value=earliest,max_value=latest,key='compare_before',help=control('Compare dates'))
+  with b:after=st.date_input('After reporting dates',value=saved['after'],min_value=earliest,max_value=latest,key='compare_after',help=control('Compare dates'))
+  with c:grain=st.selectbox('Time granularity',['Day','Week','Month'],index=1,key='compare_grain',help=control('Granularity'))
   if len(before)!=2 or len(after)!=2:st.info('Select both endpoints in each independent period.');return
   st.session_state.master_comparison_saved={'before':tuple(before),'after':tuple(after),'identity':identity}
   def scoped(period):
@@ -251,6 +257,7 @@ def detail(ui,payload):
   st.caption('Same AI checker, function and evaluation-rule version only. Weighted passed / applicable checks. These are synthetic dates, not historical extraction dates; observed changes do not establish a refinement effect.')
   trend_tab,case_tab=st.tabs(['Performance comparison','Failed cases after the change'])
   with trend_tab:
+   info_title('Comparison Results',key='EP-D01')
    st.dataframe(r.compare_periods(be,ae),height=155,width='stretch',hide_index=True)
    st.plotly_chart(r.trend(ae,grain,tuple(after),st.session_state.get('review_targets'),height=245,criteria=[data['criterion']] if data['criterion']!='All' else r.criteria_for(data['agent'])),width='stretch',config=dict(displayModeBar=False))
   with case_tab:
@@ -260,8 +267,8 @@ def detail(ui,payload):
   st.caption('Separate synthetic conversation-log source. These are not the Beta evaluation records. Its dates and counts are independent; no case-level join is implied.')
   timestamps=pd.to_datetime(data.timestamp,utc=True);bounds=(timestamps.min().date(),timestamps.max().date())
   a,b=st.columns(2)
-  with a:dates=st.date_input('Log reporting dates (source UTC)',value=st.session_state.get('review_log_dates',bounds),min_value=bounds[0],max_value=bounds[1],key='log_check_dates')
-  with b:kind_signal=st.selectbox('Content-check signal',['All candidates','Fallback signal','Unsuccessful signal','Topic coding check'],index=['All candidates','Fallback signal','Unsuccessful signal','Topic coding check'].index(st.session_state.get('review_log_signal','All candidates')),key='log_signal')
+  with a:dates=st.date_input('Log reporting dates (source UTC)',value=st.session_state.get('review_log_dates',bounds),min_value=bounds[0],max_value=bounds[1],key='log_check_dates',help=control('Dates'))
+  with b:kind_signal=st.selectbox('Content-check signal',['All candidates','Fallback signal','Unsuccessful signal','Topic coding check'],index=['All candidates','Fallback signal','Unsuccessful signal','Topic coding check'].index(st.session_state.get('review_log_signal','All candidates')),key='log_signal',help=control('Log signal'))
   if len(dates)!=2:return
   st.session_state.review_log_dates=tuple(dates);st.session_state.review_log_signal=kind_signal
   work=data.loc[timestamps.dt.date.between(*dates)].copy()
@@ -271,6 +278,7 @@ def detail(ui,payload):
   a,b=st.columns([4,8])
   with a:ui.chart('Questions that may need a content check',ui.bars(checks,'Signal','Questions'),height=235,key='log_checks',target='log_signal')
   with b:
+   info_title('Questions for Content Review',key='AA-D01')
    records=work.loc[selected].rename(columns={'query_id':'Case ID','user_query':'Parent Question','ai_response':'AI Response','primary_topic':'Topic'})
    event=st.dataframe(records[['Case ID','Parent Question','AI Response','Topic']],height=275,width='stretch',hide_index=True,on_select='rerun',selection_mode='single-row-required',key='log_check_cases')
    chosen=records.iloc[event.selection.rows[0]].to_dict() if event.selection.rows and event.selection.rows[0]<len(records) else None
@@ -289,7 +297,8 @@ def detail(ui,payload):
   st.caption('Signal n/N = flagged questions / questions with a recorded flag. Potential gap candidates are illustrative, not confirmed gaps. Select a topic then Back to report to inspect its questions.')
  elif kind=='case':
   st.caption('MOCK DATA — FOR DESIGN REVIEW. Full original source text; no production conversations.')
-  with st.container(height=620,border=True):
+  info_title('About This Case',key='FI-E01' if st.session_state.report_page==4 else 'AA-E01')
+  with st.container(height=590,border=True):
    st.markdown('#### Parent Question');st.write(data['Parent Question']);st.markdown('#### AI Response');st.write(data['AI Response'])
    for key,value in data.items():
     if key not in ['Parent Question','AI Response','_parent_data','_parent_compare']:
@@ -297,7 +306,8 @@ def detail(ui,payload):
      st.write(f'**{label}:** {value}')
  elif kind=='ga':
   st.caption('Original GA exports not available in this checkout. Standard concepts are not proof of production instrumentation. Empty UAT reports do not establish missing production events.')
-  st.dataframe(ga.table(),height=570,width='stretch',hide_index=True,column_config={c:st.column_config.TextColumn(width='large') for c in ga.table().columns})
+  info_title('GA Source Assessment',key='GA assessment')
+  st.dataframe(ga.table(),height=530,width='stretch',hide_index=True,column_config={c:st.column_config.TextColumn(width='large') for c in ga.table().columns})
  else:
   def source_changed():
    version=st.session_state.get('rv_version',r.DEFAULT_VERSION);u,_=r.data();base=u.loc[u.criteria_version.eq(version)];phase=st.session_state.get('rv_phase','All')
@@ -313,12 +323,12 @@ def detail(ui,payload):
   st.caption('Provisional meeting targets — pending confirmation; not industry benchmarks. Manual quality checks remain KIV pending Post-Ops.')
   cols=st.columns(3);targets=st.session_state.get('review_targets',r.TARGETS).copy()
   for col,criterion in zip(cols,m.CRITERIA):
-   with col:targets[criterion]=st.number_input(criterion+' target (%) · provisional',min_value=0.,max_value=100.,value=float(targets[criterion]*100),step=1.,key='target_'+criterion)/100
+   with col:targets[criterion]=st.number_input(criterion+' target (%) · provisional',min_value=0.,max_value=100.,value=float(targets[criterion]*100),step=1.,key='target_'+criterion,help=control('Target'))/100
   st.session_state.review_targets=targets
   show_reasons=st.session_state.get('report_page')==4 and st.session_state.get('rv_ops_view')=='Failure investigation'
   if show_reasons:
    from src.beta_framework import config
-   select('Failure category',['All',*config()['issues'],'Unclassified / not supplied'],'rv_reason',help='Configurable proposed issue codebook. Select any category, including those outside the top six. Explicit tags only; source cases can have multiple tags.')
+   select('Failure category',['All',*config()['issues'],'Unclassified / not supplied'],'rv_reason',help=control('Failure category'))
   remember()
   render_dictionary(ui,height=265 if show_reasons else 335)
 
@@ -326,7 +336,7 @@ def detail(ui,payload):
 def render_dictionary(ui,height=490):
  from src.master_catalog import metric_table
  catalog=metric_table();ids=catalog['Visual ID'].tolist()
- selected=st.selectbox('Metric or visual',ids,format_func=lambda key:key+' · '+catalog.loc[catalog['Visual ID'].eq(key),'Metric / visual'].iloc[0],key='master_dictionary_choice')
+ selected=st.selectbox('Metric or visual',ids,format_func=lambda key:key+' · '+catalog.loc[catalog['Visual ID'].eq(key),'Metric / visual'].iloc[0],key='master_dictionary_choice',help=control('Dictionary'))
  row=catalog.loc[catalog['Visual ID'].eq(selected)].iloc[0]
  st.caption('Detailed definitions match the current synthetic implementation. Original source validation remains pending; no confidential report figures or source screenshots are embedded.')
  with st.container(height=height,border=True):

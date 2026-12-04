@@ -50,8 +50,13 @@ def feature_table(w,metric,group='Business function',pages='All pages'):
  elif pages=='System/access only':w=w.loc[w['System page']]
  key=METRICS[metric][1];rows=[]
  for name,g in w.groupby(group,dropna=False):
-  s=stats(g);rows.append({'Feature':name,'Value':s[key],'Original pages':', '.join(sorted(g['Original page name'].unique())),'Page type':'System/access' if g['System page'].all() else 'Business / mapping pending'})
- return pd.DataFrame(rows,columns=['Feature','Value','Original pages','Page type']).sort_values('Value',ascending=False,na_position='last')
+  s=stats(g);value=s[key];status='Recorded example activity'
+  complete='page_view_coverage_complete' in g and g.page_view_coverage_complete.fillna(False).eq(True).all()
+  if key in ['page_views','views_per_active_user'] and not s['page_views'] and not complete:value=None;status='Page-view coverage unavailable'
+  if pd.isna(value):status='Required measure unavailable' if status=='Recorded example activity' else status
+  if name=='Other / mapping pending':status+='; feature mapping pending'
+  rows.append({'Feature':name,'Value':value,'Availability':status,'Original pages':', '.join(sorted(g['Original page name'].unique())),'Page type':'System/access' if g['System page'].all() else 'Business / mapping pending'})
+ return pd.DataFrame(rows,columns=['Feature','Value','Availability','Original pages','Page type']).sort_values('Value',ascending=False,na_position='last')
 
 def trend(w,metric,grain,bounds):
  freq={'Day':'D','Week':'W-SUN','Month':'M'}[grain];work=w.copy();work['period']=pd.to_datetime(work.event_timestamp,utc=True).dt.tz_localize(None).dt.to_period(freq).dt.start_time

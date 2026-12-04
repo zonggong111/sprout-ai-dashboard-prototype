@@ -80,6 +80,10 @@ for id,name,formula,unit in [('SO-K01','Availability','Existing illustrative cal
 for page,prefix in [(2,'PN'),(3,'PF'),(7,'AA'),(4,'FI')]:
  add(prefix+'-E01',page,'Actual Questions and Responses','Inspect source-linked evidence','Use exact selected IDs to retrieve original question/response and independent source fields','pairs / cases','Same compatible selected source records',LOG if page in [2,3] else BETA,'question ID, conversation ID, question, response, source, relevant flags/results',limit='Long text is accessible in native drillthrough. No unrelated-source join or text-only deduplication.',keys=['Actual Questions and Responses'] if page==7 else [])
 
+for row in ROWS:
+ if row['Visual ID'] in ['PR-F01','PR-F03']:
+  row['Current limitation']+=' When no page-view records exist, a zero requires explicit coverage confirmation; otherwise the feature measure is unavailable.'
+
 # Ratio contracts remain explicit even when a visual also displays raw counts.
 RATIO_FIELDS={
  'AA-K04':('Explicit fallback=Yes pairs','Selected pairs with a recorded Yes/No fallback flag'),
@@ -101,9 +105,9 @@ def find(key):
  return matches[0] if matches else None
 
 def help_text(key):
- row=find(key)
- if not row:return None
- return f"{row['Business purpose']}. {row['Calculation formula']}. Source: synthetic prototype. {row['Current limitation']} Full details: Metric Dictionary."
+ from src.presentation_help import text
+ return text(key)
+
 
 def ga_table():
  rows=[]

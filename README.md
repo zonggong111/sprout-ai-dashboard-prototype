@@ -51,3 +51,5 @@ SPROUT_LEGACY_UI=1 python -m streamlit run dashboard.py --server.port 8505
 ```
 
 The prior deployment is recoverable at commit `fb1fad0`. Earlier build guides describe historical iterations; the running report and in-app source dictionary define the current prototype. Local screenshots, original workbooks and audit exports are excluded from the deployment.
+
+Presentation explanations are maintained separately in `src/presentation_help.py`. Chart information buttons open persistent native information panels; KPI and filter help uses short business explanations. Technical formulas and source requirements remain in the Metric Dictionary. Returning-user data are not inferred, and feature page-view values remain unavailable when coverage is not established.
