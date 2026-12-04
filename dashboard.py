@@ -1,4 +1,4 @@
-"""Business-facing Streamlit prototype over Phase 2 / 2.5 CSV outputs."""
+"""Parent Portal & iSprout AI: six-section prototype refined on 4 December."""
 
 from __future__ import annotations
 

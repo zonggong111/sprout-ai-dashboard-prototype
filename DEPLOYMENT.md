@@ -12,9 +12,9 @@
 
 ## Updates
 
-Push an explicitly authorized release to the connected `main` branch. Streamlit Community Cloud detects code and dependency changes automatically. Verify the seven-page sidebar, mock-data notices, both Beta pages, case evidence and source-compatible filtering after the app reloads.
+Push an explicitly authorized release to the connected `main` branch. Streamlit Community Cloud detects code and dependency changes automatically. Verify the six-section Main sidebar, mock-data notices, integrated Answerability page, Operations evaluation/failure/service views, case evidence and source-compatible filtering after the app reloads. Old Beta routes redirect to the related Main sections.
 
-The default renderer imports `src/business_report.py`, `src/business_report.css`, `src/report_model.py`, `src/metric_dictionary.json` and `beta_testing/synthetic-cases.json`. Keep these assets in the release. Main CSVs remain under `outputs/tables/`.
+The default renderer imports `src/business_report.py`, `src/business_report.css`, `src/report_model.py`, `src/metric_dictionary.json`, `src/review_dashboard.py`, `src/review_model.py`, `src/ga_assessment.py` and `beta_testing/synthetic-cases.json`. Keep these assets in the release. Main CSVs remain under `outputs/tables/`.
 
 Do not commit source workbooks, credentials, local environments, screenshots, local audit exports or non-runtime output folders. No production data is required.
 
