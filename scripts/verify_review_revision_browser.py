@@ -59,7 +59,8 @@ with sync_playwright() as p:
  f.get_by_role('button',name='Back to report',exact=True).click();expect(f.get_by_role('combobox',name='How the question was handled',exact=True)).to_have_value('Declined for safety / scope')
  clear(pg,f);choose(f,'Test / service stage','Beta Round 1');pg.wait_for_timeout(800);expect(f.get_by_test_id('stMetricValue').first).to_have_text('225')
  clear(pg,f);choose(f,'Assessment rules','judge-v2');pg.wait_for_timeout(800);expect(f.get_by_test_id('stMetricValue').first).to_have_text('40')
- passed('Outcome filtering, full case drillthrough/back, historical initialization and reset')
+ choose(f,'Topic','Health Navigation');expect(f.get_by_test_id('stMetricValue').first).to_have_text('5')
+ passed('Outcome filtering, full case drillthrough/back, historical initialization, reset and unforced topic mapping')
  f=nav(pg,4)
  for grain in ['Day','Week','Month']:
   choose(f,'Time granularity',grain);pg.wait_for_timeout(900);layout(pg,f,'performance_'+grain)
