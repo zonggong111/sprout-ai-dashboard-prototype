@@ -15,12 +15,13 @@ def render(ui,tables,dates,grain):
  group=st.session_state.get('portal_feature_saved',{}).get('group','Business function');selected=st.session_state.get('m_feature','All')
  if selected!='All':w=w.loc[w[group].eq(selected)]
  s=p.stats(w)
- ui.metrics([('Unique portal visitors',s['users'],'Distinct mock reporting IDs, not unique parents. Active Users is a different metric.'),('Users with a First Login Recorded',s['first'] if s['first'] is not None else 'N/A','Source first-login flag, not a verified GA new-user definition.'),('Returning users',s['returning'] if s['returning'] is not None else 'N/A','No explicit returning-user flag in this fixture. Never calculated as total minus first-login users.'),('Page views',s['page_views'],'Recorded page_view events in the selected scope.'),('Engagement / session',f'{s["engagement_per_session"]:.1f}s' if s['engagement_per_session'] is not None else 'N/A','Total recorded engagement seconds / distinct user+session keys. Not action frequency; actual GA denominator pending.')])
+ ui.metrics([('Unique portal visitors',s['users'],'Distinct mock reporting IDs, not unique parents. Active Users is a different metric.'),('Users with a First Login Recorded',s['first'] if s['first'] is not None else 'N/A','Source first-login flag, not a verified GA new-user definition.'),('Returning users',s['returning'] if s['returning'] is not None else 'N/A','No explicit returning-user flag in this fixture. Never calculated as total minus first-login users.'),('Page views',s['page_views'],'Recorded page_view events in the selected scope.'),('Engagement / session',f'{s["engagement_per_session"]:.1f}s' if s['engagement_per_session'] is not None else 'N/A','Recorded seconds per session; not the GA4 Engagement Rate.'),('GA4 Engagement Rate','Pending','Requires engaged sessions and total sessions; unavailable in the current source.')],references={5:('ga4_engagement_rate',None)})
  a,b=st.columns([5,7])
  with a:
-  metric=st.selectbox('Trend metric',['Page views','Active users','Avg engagement / active user','CTA clicks'],key='portal_trend_metric',help=control('Trend metric'))
-  unit='clicks' if metric=='CTA clicks' else p.METRICS[metric][0]
-  ui.chart(f'{grain} usage · {metric} ({unit})',p.line(p.trend(w,metric,grain,dates),grain),height=140,key='portaltrend')
+  with st.container(border=True,key='visual_portal_trend'):
+   metric=st.selectbox('Trend metric',['Page views','Active users','Avg engagement / active user','CTA clicks'],key='portal_trend_metric',help=control('Trend metric'))
+   unit='clicks' if metric=='CTA clicks' else p.METRICS[metric][0]
+   ui.chart(f'{grain} usage · {metric} ({unit})',p.line(p.trend(w,metric,grain,dates),grain),height=145,key='portaltrend',container=False)
  with b:
   heat=ui.x.portal_activity_heatmap(w);heat.columns=heat.columns.astype(str)
   ui.matrix('Page views by weekday / hour (SGT)',heat,height=210,cell_targets=('m_day','m_hour'),compact=True)
@@ -32,16 +33,16 @@ def render(ui,tables,dates,grain):
    else:figure.add_annotation(x=0,y=label,xref='x',yref='y',text='N/A — not recorded',showarrow=False,xanchor='left',font_size=11)
   figure.update_yaxes(categoryorder='array',categoryarray=['Returning users','First login recorded'])
   figure.update_xaxes(range=[0,max(s['first'] or 0,s['returning'] or 0,1)*1.4])
-  ui.chart('First and Returning Users',figure,height=145,key='audience',help_id='PR-V04')
-  st.caption('Context only: UPAL 44% monthly repeat users. See ⓘ for scope.')
+  ui.chart('First and Returning Users',figure,height=200,key='audience',help_id='PR-V04')
  with b:
-  metric=st.selectbox('Portal Feature Usage metric',list(p.METRICS),key='feature_metric',help=control('Feature metric'))
-  top=p.feature_table(w,metric,group,st.session_state.get('portal_feature_saved',{}).get('pages','All pages')).head(8)
-  aliases={'Page views':'Page Views','Active users':'Active Users','Views / active user':'Views per Active User','Avg engagement / active user':'Seconds per Active User'}
-  ui.chart('Portal Feature Usage · '+aliases[metric],ui.bars(top,'Feature','Value'),height=140,key='features',target='m_feature',help_id={'Page views':'PR-F01','Active users':'PR-F02','Views / active user':'PR-F03','Avg engagement / active user':'PR-F04'}[metric])
+  with st.container(border=True,key='visual_portal_feature'):
+   metric=st.selectbox('Portal Feature Usage metric',list(p.METRICS),key='feature_metric',help=control('Feature metric'))
+   top=p.feature_table(w,metric,group,st.session_state.get('portal_feature_saved',{}).get('pages','All pages')).head(8)
+   aliases={'Page views':'Page Views','Active users':'Active Users','Views / active user':'Views per Active User','Avg engagement / active user':'Seconds per Active User'}
+   ui.chart('Portal Feature Usage · '+aliases[metric],ui.bars(top,'Feature','Value'),height=130,key='features',target='m_feature',help_id={'Page views':'PR-F01','Active users':'PR-F02','Views / active user':'PR-F03','Avg engagement / active user':'PR-F04'}[metric],container=False)
  with c:
   resources=w.loc[w.event_name.eq('resource_card_click')]
-  ui.chart('Resource clicks by content pillar',ui.bars(ui.counts(resources,'content_pillar'),'content_pillar','Count'),height=140,key='pillars',target='m_pillar')
+  ui.chart('Resource clicks by content pillar',ui.bars(ui.counts(resources,'content_pillar'),'content_pillar','Count'),height=200,key='pillars',target='m_pillar')
  st.caption('Mock active-user flags exercise the design; they are not a GA definition. All pages include system/access pages by default. Views, clicks, durations and completed actions are different measures. Features without page-view coverage are unavailable, not zero. No approved portal target is available.')
  st.session_state.portal_evidence=w;st.session_state.portal_feature_context=(w,metric)
 

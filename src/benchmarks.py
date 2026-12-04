@@ -33,7 +33,7 @@ AISI='https://sgaisi.sg/resources/how-should-evaluators-test-ai-systems-as-oppos
 AMPLITUDE='https://www.amplitude.com/blog/healthcare-product-benchmarks'
 UPAL='https://www.frontiersin.org/journals/digital-health/articles/10.3389/fdgth.2025.1557804/full'
 JMIR='https://www.jmir.org/2026/1/e64903/'
-PARKINSON='https://doi.org/10.1016/j.lanepe.2026.101866'
+PARKINSON='https://pmc.ncbi.nlm.nih.gov/articles/PMC13587714/'
 ROSIE='https://doi.org/10.1093/jamiaopen/ooaf169'
 MALAYSIA='https://doi.org/10.2196/70034'
 OSTEO='https://link.springer.com/article/10.1007/s00198-026-08247-4'
@@ -48,10 +48,12 @@ def reference(key,value,unit,kind,source,year,url,direction,period,definition,li
 # All internal demonstration values live here, separately from published findings.
 REFERENCES={
  'reach':reference('PP-WEEK-REACH',15,'users/week','Illustrative internal baseline','PP baseline pending / Amplitude context',None,AMPLITUDE,'neutral','Week only','Weekly distinct portal users','15 is fictional. Amplitude growth context is not its source; no monthly extrapolation.','Pending operational data','Illustrative benchmark: 15 users/week','Illustrative; not externally validated'),
- 'engagement':reference('PP-ENGAGEMENT',90,'seconds','Illustrative benchmark','Google Analytics peer-group methodology',None,GA4,'neutral','Selected reporting period','Existing engagement seconds/session','90 seconds is not an actual peer median; longer engagement is not automatically better.','Pending operational data','Illustrative peer median','Method verified; actual applicable median pending confirmation',rationale='GA4 peer groups publish medians and 25th–75th percentiles. Confirm the peer group and metric definition before comparison.'),
+ 'engagement':reference('PP-ENGAGEMENT',90,'seconds','Illustrative internal reference','Illustrative value; Google Analytics peer-group methodology',None,GA4,'neutral','Selected reporting period','Existing engagement seconds/session','90 seconds is illustrative, not an actual GA peer median. Longer engagement is not automatically better. GA4 Engagement Rate is a separate percentage metric.','Pending operational data','Illustrative duration reference: 90 seconds','Illustrative; actual peer group and median pending confirmation',rationale='GA4 peer groups publish medians and 25th–75th percentile ranges. Confirm the applicable peer group and duration definition before comparison.'),
+ 'ga4_engagement_rate':reference('PP-GA4-ENGAGEMENT-RATE',.51,'proportion','Published external reference','Siege Media GA4 Engagement Rate Benchmarks',2026,'https://www.siegemedia.com/research/ga4-engagement-rate-benchmarks','neutral','Cross-industry median','Engaged sessions / total sessions, using the GA4 engagement definition','The prototype lacks validated engaged-session and total-session fields. The external median is context, not an approved Parent Portal target. It does not apply to engagement seconds/session.','External median; local metric pending','GA4 engagement-rate median: 51%','Published figure verified; local comparison pending',rationale='Siege Media reports a 51% median across more than 500 websites and 16 billion sessions.'),
  'returning':reference('PP-RETURNING-SHARE',.44,'proportion','Published external reference','UPAL paediatric medical chatbot',2025,UPAL,'neutral','Monthly','Repeat users / total users per month','PP selection and returning-user definitions are not established as equivalent. Context only; no performance deviation.','External context; not a PP target','External context: UPAL monthly repeat users'),
  'conversion':reference('SU-CONVERSION',.70,'proportion','Illustrative internal baseline','PP / H365 baseline pending; JMIR context',None,JMIR,'higher','Selected session cohort','Started sessions / entered sessions','JMIR engagement is not session conversion and does not validate 70%.','Pending operational data','Illustrative benchmark ≥70%','Illustrative; not externally validated'),
  'messages_depth':reference('SU-MESSAGES-DEPTH',3.02,'messages/conversation','Published external reference','jAImes Parkinson’s chatbot',2026,PARKINSON,'neutral','First 129 days of deployment','Reported messages / conversations','Whether messages are user inputs, both sides or turns remains unconfirmed. No direct performance comparison.','Context only; message-unit alignment pending','Published mean',details={'median':2,'single_message_share':.424,'flagged_share':.104,'conversations':2035,'messages':6146},alternative='Published median 2; single-message conversations 42.4%; AI-assisted flagged conversations 10.4%. Figures verified; definitions not interchangeable with Sprout.'),
+ 'positive_rating':reference('FQ-POSITIVE-RATING',.90,'proportion','Proposed internal target','Pending business confirmation; informed by PICU chatbot feasibility study',2026,'https://doi.org/10.1097/CCE.0000000000001378','higher','Rated positive or negative submissions only','Positive ratings / (positive ratings + negative ratings); general feedback excluded','90% is a proposed internal target, not an industry standard. The PICU study had a small single-arm sample and is contextual evidence only.','Proposed; pending business confirmation','Proposed positive-rating target: 90%','Target is proposed; supporting study figure verified',rationale='The PICU study reported 44 positive ratings among 46 explicitly rated responses (95.7%).'),
  'negative':reference('FQ-NEGATIVE-SHARE',.15,'proportion','Illustrative internal baseline','Illustrative internal improvement target',None,ROSIE,'lower','Selected GA feedback submissions','Negative / all feedback submissions, including general feedback','15% is not an industry standard. External studies have different denominators.','Pending operational data','Illustrative benchmark ≤15%','Illustrative; not externally validated'),
  'availability':reference('OPS-AVAILABILITY',.999,'proportion','Proposed SLO','Google SRE / Azure OpenAI infrastructure SLA',None,SRE,'higher','Selected calendar dates','Existing mock calendar mean availability','Infrastructure SLA is not end-to-end Sprout availability.','Pending TW confirmation','Proposed SLO ≥99.9%','Proposed; not approved'),
  'api_error':reference('OPS-API-ERROR',.001,'proportion','Illustrative benchmark','Google SRE — Implementing SLOs',None,SLOS,'lower','Eligible requests (future); current mock calendar mean','Request error budget, distinct from uptime','A successful-request SLO is separate from infrastructure availability. Existing mock calculation remains unchanged.','Pending TW confirmation','Illustrative SLO ≤0.1%','Illustrative; not approved'),
@@ -59,6 +61,9 @@ REFERENCES={
 }
 RESEARCH={
  'amplitude':reference('EXT-GROWTH',.007,'monthly growth','Industry guidance','Amplitude healthcare product benchmarks',2025,AMPLITUDE,'neutral','Monthly','Median monthly new-user growth','Not a weekly distinct-user count target.','Context only','Median new-user growth 0.7%; top performers 7.3%',details={'top_growth':.073}),
+ 'picu_positive_rating':reference('EXT-PICU-POSITIVE',44/46,'proportion','Published external result','PICU parental-understanding LLM chatbot feasibility study',2026,'https://doi.org/10.1097/CCE.0000000000001378','neutral','Explicitly rated responses','Positive ratings / all explicitly rated responses','Small single-arm PICU feasibility sample; it is not a general-parent or industry benchmark.','Context only; does not establish a universal target','PICU study: 44/46 positive ratings (95.7%)',rationale='The study reports 44 positive ratings out of 46 rated responses.'),
+ 'core_web_vitals_lcp':reference('EXT-CWV-LCP',2.5,'seconds','Industry guidance','Google Core Web Vitals',2024,'https://web.dev/articles/vitals','lower','75th percentile, segmented by mobile and desktop','Largest Contentful Paint from real-user page loads','Potential future requirement only: no corresponding LCP telemetry exists in the current prototype. Do not use it as AI or API response latency.','Guidance; application measurement pending','LCP: ≤2.5 seconds at the 75th percentile',rationale='Google recommends LCP within 2.5 seconds at the 75th percentile.'),
+ 'core_web_vitals_inp':reference('EXT-CWV-INP',200,'milliseconds','Industry guidance','Google Core Web Vitals',2024,'https://web.dev/articles/vitals','lower','75th percentile, segmented by mobile and desktop','Interaction to Next Paint from real-user page interactions','Potential future requirement only: no corresponding INP telemetry exists in the current prototype. Do not use it as AI or API response latency.','Guidance; application measurement pending','INP: ≤200 milliseconds at the 75th percentile',rationale='Google recommends INP of 200 milliseconds or less at the 75th percentile.'),
  'jmir':reference('EXT-ENGAGEMENT',(.35,.40),'proportion','Published external reference','JMIR digital health platform assessment',2026,JMIR,'neutral','Platform visits','Study cites general-industry chatbot engagement references of 35–40%','The paper explicitly lacks digital-health benchmarks; this is cited context, not a health standard or its own result.','Context only','Cited engagement context: 35–40%','Verified citation; not a validated Sprout target'),
  'rosie':reference('EXT-ROSIE-NEGATIVE',5831/(13008+5831),'binary ratings','Published external reference','Rosie maternal-health chatbot',2026,ROSIE,'neutral','Oct 2023–Apr 2025','5831 negative / (13008 positive + 5831 negative)','Explicit binary response ratings; different population and time window from PP; no three-study industry range.','Context only','Rosie: 31.0% binary negative ratings',details={'positive':13008,'negative':5831},rationale='Original OUP article confirms the rating counts; percentage derived from those counts.'),
  'malaysia':reference('EXT-MALAYSIA-NEGATIVE',14/127,'evaluated participants','Published external reference','Malaysia HIV-prevention chatbot',2025,MALAYSIA,'neutral','Study evaluation','14 participants with negative feedback / 127 evaluated participants','Participant denominator, not individual ratings. Paper separately reports 15/200 negative rating events.','Context only','Malaysia: 11.0% of evaluated participants',details={'negative_participants':14,'evaluated_participants':127}),
@@ -85,10 +90,18 @@ def ratio(n,d):return n/d if d else None
 
 def reference_lines(key,actual):
     b=REFERENCES[key]
+    if key=='ga4_engagement_rate':
+        return ('51% external median','Local rate pending')
+    if key=='positive_rating':
+        if actual is None or not math.isfinite(float(actual)):
+            return (b.display_label,'Difference: N/A · rated-response denominator unavailable')
+        return ('Proposed target: 90%',f'{(actual-b.value)*100:+.1f} pp · approval pending')
+    if key=='returning' and actual is None:
+        return (f'UPAL monthly repeat users: {b.value:.0%}','External context only · not a comparable portal rate')
     if key=='returning':
         n,d=actual;share=ratio(n,d)
         return (f'Returning user share: {share:.1%} ({int(n)}/{int(d)})' if share is not None else 'Returning user share: N/A',f'{b.display_label} — {b.value:.0%}')
-    if key=='messages_depth':return (f'{b.display_label}: {b.value:.2f} messages/conv',f'Published median: {b.details["median"]} · Context only')
+    if key=='messages_depth':return (f'External mean: {b.value:.2f} messages',f'Median {b.details["median"]} · single-message {b.details["single_message_share"]:.1%} · context only')
     valid=actual is not None and math.isfinite(float(actual))
     if key=='engagement':return (f'{b.display_label}: {b.value:.0f}s',f'Difference: {actual-b.value:+.1f}s' if valid else 'Difference: N/A')
     if key in ('conversion','negative','availability','api_error'):
@@ -108,14 +121,27 @@ def difference_colour(key,actual):
 
 def reference_markup(key,actual):
     first,second=reference_lines(key,actual)
+    if key=='ga4_engagement_rate':
+        return '<div class="benchmark-value">External median: 51% · context</div>'
+    if key=='positive_rating':
+        colour=difference_colour(key,actual)
+        return (f'<div class="benchmark-value">{html.escape(first)}</div>'
+                f'<div class="benchmark-difference" style="color:{colour}">{html.escape(second)}</div>')
     if key=='returning':return f'<div class="benchmark-secondary">{html.escape(first)}</div><div class="benchmark-value">{html.escape(second)}</div>'
     colour=difference_colour(key,actual) if key!='messages_depth' else NEUTRAL
     return f'<div class="benchmark-value">{html.escape(first)}</div><div class="benchmark-difference" style="color:{colour}">{html.escape(second)}</div>'
 
 
 def benchmark_help(key):
-    b=REFERENCES[key];related={'reach':['amplitude'],'returning':[],'conversion':['jmir'],'negative':['rosie','malaysia','osteo'],'availability':['azure_sla','sre_availability'],'api_error':['sre_slos'],'p95_latency':['homedoctor','azure_latency']}.get(key,[])
-    text=f'{b.metric_definition}. {b.comparability_limitation}\n\nType: {b.benchmark_type}. Status: {b.approval_status}.\n\n[Source / reference approach]({b.source_url})'
+    b=REFERENCES[key];related={'reach':['amplitude'],'engagement':[],'ga4_engagement_rate':[],'returning':[],'conversion':['jmir'],'messages_depth':[],'positive_rating':['picu_positive_rating'],'negative':['rosie','malaysia','osteo'],'availability':['azure_sla','sre_availability'],'api_error':['sre_slos'],'p95_latency':['homedoctor','azure_latency']}.get(key,[])
+    presenter_notes={
+        'engagement':'This is an illustrative duration reference, not a confirmed GA peer median. Longer sessions are not automatically better, and the 51% engagement-rate figure uses a different metric.',
+        'ga4_engagement_rate':'GA4 Engagement Rate measures the share of sessions that meet GA4’s engaged-session definition. Siege Media reports a 51% cross-industry median; this prototype cannot calculate its own rate until engaged sessions and total sessions are available.',
+        'returning':'UPAL reported that repeat users made up 44% of monthly users. This is research context only because the current Parent Portal count and reporting period are not confirmed comparable.',
+        'messages_depth':'A Parkinson’s chatbot study reported a mean of 3.02 messages per conversation, a median of 2, and 42.4% single-message conversations. Its message unit and conversation boundary are not confirmed comparable, and more messages are not inherently better.',
+        'positive_rating':'The proposed 90% positive-rating target is pending business confirmation and is not an industry standard. A small PICU feasibility study reported 44 positive ratings among 46 rated responses; that result informs discussion but does not establish a universal target.',
+    }
+    text=f'{presenter_notes.get(key,b.metric_definition+". "+b.comparability_limitation)}\n\nType: {b.benchmark_type}. Status: {b.approval_status}.\n\n[Source / reference approach]({b.source_url})'
     for item in related:
         r=RESEARCH[item];text+=f'\n\n{r.display_label}. {r.comparability_limitation} [{r.source_name}]({r.source_url})'
     return text
@@ -125,7 +151,7 @@ def bullet_figure(key,actual):
     b=REFERENCES[key];fig=go.Figure()
     fig.add_bar(x=[1],y=[''],orientation='h',marker_color='#edf0f2',hoverinfo='skip',showlegend=False)
     if actual is not None:fig.add_bar(x=[actual],y=[''],orientation='h',marker_color=difference_colour(key,actual),customdata=[[actual]],hovertemplate='Actual: %{x:.1%}<extra></extra>',showlegend=False)
-    fig.add_vline(x=b.value,line_color=ORANGE,line_width=3)
+    fig.add_vline(x=b.value,line_color=ORANGE,line_width=3,line_dash='dash')
     fig.update_layout(height=18,margin=dict(l=0,r=0,t=1,b=1),barmode='overlay',paper_bgcolor='white',plot_bgcolor='white',dragmode=False)
     fig.update_xaxes(range=[0,1],visible=False,fixedrange=True);fig.update_yaxes(visible=False,fixedrange=True)
     return fig
@@ -172,13 +198,18 @@ def agent_benchmark_figure(data,height=185):
 
 def reference_display(b):
     if b.metric_id=='PP-ENGAGEMENT':return f'{b.display_label}: {b.value:.0f}s'
+    if b.metric_id=='PP-GA4-ENGAGEMENT-RATE':return f'Published median: {b.value:.0%}'
     if b.metric_id=='PP-RETURNING-SHARE':return f'{b.display_label} — {b.value:.0%}'
     if b.metric_id=='SU-MESSAGES-DEPTH':return f'{b.display_label}: {b.value:.2f} messages/conversation'
+    if b.metric_id=='FQ-POSITIVE-RATING':return f'{b.display_label} — {b.value:.0%}'
+    if b.metric_id=='EXT-PICU-POSITIVE':return f'44/46 positive ratings ({b.value:.1%})'
+    if b.metric_id=='EXT-CWV-LCP':return '≤2.5 seconds at the 75th percentile'
+    if b.metric_id=='EXT-CWV-INP':return '≤200 milliseconds at the 75th percentile'
     return b.display_label
 
 
 def benchmark_table():
     rows=[]
     for key,b in [*REFERENCES.items(),*RESEARCH.items()]:
-        rows.append({'Metric':b.metric_id,'Proposed benchmark':reference_display(b) if b.benchmark_type not in ('Published external reference','Industry guidance') else 'Not a local target','External reference':reference_display(b) if b.benchmark_type in ('Published external reference','Industry guidance') else 'See related research','Source':b.source_name,'Year':str(b.publication_year or 'Not stated'),'Type':b.benchmark_type,'Rationale':b.rationale or b.metric_definition,'Alternative':b.alternative,'Limitation':b.comparability_limitation,'Status':b.approval_status+' · '+b.verification_status,'Source URL':b.source_url})
+        rows.append({'Metric':b.metric_id,'Unit':b.unit,'Applicable period':b.applicable_period,'Metric definition':b.metric_definition,'Proposed benchmark':reference_display(b) if b.benchmark_type not in ('Published external reference','Industry guidance') else 'Not a local target','External reference':reference_display(b) if b.benchmark_type in ('Published external reference','Industry guidance') else 'See related research','Source':b.source_name,'Year':str(b.publication_year or 'Not stated'),'Type':b.benchmark_type,'Rationale':b.rationale or b.metric_definition,'Alternative':b.alternative,'Limitation':b.comparability_limitation,'Status':b.approval_status+' · '+b.verification_status,'Source URL':b.source_url})
     return pd.DataFrame(rows)

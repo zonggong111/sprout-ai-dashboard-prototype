@@ -5,9 +5,12 @@ import streamlit as st
 EXPLANATIONS={
 'PR-K01':"This counts each recorded portal user once during the selected period, even if they visit several times. It helps show the portal's reach. The demonstration uses anonymous mock users, which are not verified counts of individual parents.",
 'PR-K02':"This counts users who have a first login recorded during the selected period. Each user is counted once. A recorded first login is not necessarily the same as Google Analytics' definition of a new user.",
-'PR-K03':"This shows users explicitly identified as returning during the selected period. Returning users are unavailable in the current example because that classification was not recorded; they are not calculated by subtracting first logins from total visitors.",
+'PR-K03':"This shows users explicitly identified as returning during the selected period. It is not calculated by subtracting first logins from total visitors. The fixture has no verified returning-user flag, so this count is unavailable until the source is confirmed.",
 'PR-K04':"This counts recorded visits to portal pages during the selected period. A person can generate several page views. Visiting a page does not confirm that a task, such as completing a questionnaire, was finished.",
-'PR-K05':"This shows recorded engagement time divided by the number of sessions in the selected period. It helps describe how long sessions engage with the portal, rather than how many actions occur. The duration capture and session definition still need validation against the original GA reports.",
+'PR-K05':"This shows recorded engagement time divided by the number of sessions in the selected period. It helps describe session duration, not how many actions occur. The 51% external GA4 reference is an engagement-rate percentage and does not apply to seconds per session. A comparable duration peer group remains unconfirmed; longer duration is not automatically better.",
+'PR-K06':"GA4 Engagement Rate is the share of sessions that meet GA4's engaged-session definition. Siege Media reported a 51% cross-industry median in 2026. This prototype does not have validated engaged-session and total-session fields, so the current rate is pending and no performance comparison is made.",
+'OPS-VITAL-LCP':"Largest Contentful Paint measures how quickly the main page content appears to a real user. Google recommends 2.5 seconds or less at the 75th percentile of page loads, assessed separately for mobile and desktop. This is a future measurement requirement because the prototype has no LCP data; it does not describe AI response time.",
+'OPS-VITAL-INP':"Interaction to Next Paint measures how promptly a page responds after a user interacts with it. Google recommends 200 milliseconds or less at the 75th percentile, assessed separately for mobile and desktop. This is a future measurement requirement because the prototype has no INP data; it does not describe API response time.",
 'PR-V01':"This shows how the selected usage measure changes by day, week or month. Choose one measure at a time so that counts and engagement duration are not mixed on the same scale. Active-user classifications are illustrative, and periods without compatible records remain unavailable rather than being filled with zero.",
 'PR-F01':"This compares how often pages within each portal feature were viewed. It helps identify features that attract attention, although a page view does not prove an action was completed. Feature groupings are provisional; original page names and inclusion rules are available in Portal details.",
 'PR-F02':"This compares the number of active users associated with each feature, counting each user once within that feature. A user can appear under more than one feature, so the bars should not be added to estimate total users. The current active-user flags are synthetic examples, not a verified GA qualification rule.",
@@ -22,7 +25,8 @@ EXPLANATIONS={
 'UJ-K02':"This counts sessions that continued from opening iSprout AI to a later send-button event. It helps distinguish exploration from the next step towards interaction. A send-button event does not necessarily confirm successful message submission.",
 'UJ-K03':"This shows the share of sessions that progressed from opening iSprout AI to a later send-button event in the same session. It helps assess engagement after entry. This is a session-based measure, not a count of unique parents or confirmed delivered messages.",
 'UJ-K04':"This counts recorded send-button events during the selected period across all entry points. It shows attempts to interact with iSprout AI. The tracking specification does not yet confirm that these clicks represent successfully submitted messages.",
-'UJ-K05':"This shows the average number of recorded questions per conversation in the conversation logs. It helps describe conversation depth. These logs are separate from portal analytics, so selecting a GA entry point does not filter this measure.",
+'UJ-K05':"This shows the average number of recorded questions per conversation in separate backend logs. A 2026 Parkinson's chatbot study reported a mean of 3.02 messages, a median of 2 and 42.4% single-message conversations. Its message unit and conversation definition have not been confirmed as comparable, so these figures are context only. More messages do not necessarily indicate better performance.",
+'PF-K06':"Positive rating rate is positive ratings divided by positive plus negative ratings; general feedback is excluded. The 90% value is a proposed internal target pending business confirmation, not an industry standard. A small PICU chatbot feasibility study reported 44 positive ratings among 46 rated responses (95.7%), which is contextual evidence rather than a universal target.",
 'UJ-V01':"This shows users progressing from a portal visit to opening iSprout AI and then clicking Send in that order within the same session. It helps identify where participation narrows along the recorded journey. Conversation starts and successful message delivery are not yet verified, so the funnel does not claim to measure them.",
 'UJ-V02':"This compares the sessions that opened iSprout AI through each entry point with those that later produced a send-button event. It helps identify routes that lead to further interaction. Both bars use linked sessions; opening the chatbot or clicking Send does not prove successful message delivery.",
 'UJ-V03':"This shows the selected activity measure over days, weeks or months. Opening sessions and send-button events are displayed separately because they measure different actions. A verified conversation-start or successful-submission measure still requires additional tracking.",
@@ -108,6 +112,7 @@ CONTROLS={
 }
 ALIASES={
 'Users with a First Login Recorded':'PR-K02','First and Returning Users':'PR-V04',
+'GA4 Engagement Rate':'PR-K06','Positive rating rate':'PF-K06',
 'Sessions That Opened iSprout AI':'UJ-K01','Sessions That Led to a Send Event':'UJ-K02','Entry-to-Send Rate':'UJ-K03','Send Button Clicks':'UJ-K04','Average Questions per Conversation':'UJ-K05',
 'Questions / conversation · logs':'UJ-K05','Questions Assessed':'EP-K02','All Required Checks Completed':'EP-K06',
 'Fallback Signals Recorded':'AA-K04','How questions were handled':'AA-V01',
@@ -139,6 +144,4 @@ def title(label,key=None,description=None):
    with st.popover('ⓘ',key='info_'+identity):
     st.markdown('### '+label)
     st.write(explanation)
-    if (key or label) in ['PR-V04','First and Returning Users']:
-     st.markdown('**Published external context, not a target.** UPAL reported 44% monthly repeat users. Its definition and period are not established as comparable with this portal selection. [Read the original study](https://www.frontiersin.org/journals/digital-health/articles/10.3389/fdgth.2025.1557804/full).')
     st.caption('Dashboard values use illustrative records; see the Metric Dictionary for calculation and source details.')

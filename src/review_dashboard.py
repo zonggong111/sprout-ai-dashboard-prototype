@@ -334,6 +334,18 @@ def detail(ui,payload):
 
 
 def render_dictionary(ui,height=490):
+ mode=st.selectbox('Dictionary view',['Metric definitions','Benchmark references'],key='master_dictionary_view')
+ if mode=='Benchmark references':
+  from src.benchmarks import benchmark_table
+  references=benchmark_table()
+  selected=st.selectbox('Benchmark or research reference',references['Metric'].tolist(),format_func=lambda key:key+' · '+references.loc[references['Metric'].eq(key),'External reference'].iloc[0],key='master_benchmark_choice')
+  row=references.loc[references['Metric'].eq(selected)].iloc[0]
+  st.caption('Published findings are external context unless explicitly marked as a proposed target. Comparability limits and approval status are shown with each reference.')
+  with st.container(height=height,border=True):
+   for field in ['Metric','Unit','Applicable period','Metric definition','Type','Proposed benchmark','External reference','Source','Year','Rationale','Alternative','Limitation','Status']:
+    st.markdown('**'+str(field)+'**');st.write(str(row[field]))
+   st.link_button('Open original source',str(row['Source URL']))
+  return
  from src.master_catalog import metric_table
  catalog=metric_table();ids=catalog['Visual ID'].tolist()
  selected=st.selectbox('Metric or visual',ids,format_func=lambda key:key+' · '+catalog.loc[catalog['Visual ID'].eq(key),'Metric / visual'].iloc[0],key='master_dictionary_choice',help=control('Dictionary'))

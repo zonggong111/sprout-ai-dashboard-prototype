@@ -53,12 +53,12 @@ with sync_playwright() as p:
  f=nav(pg,0)
  for metric in ['Active users','Views / active user','Avg engagement / active user','Page views']:
   choose(f,'Portal Feature Usage metric',metric);pg.wait_for_timeout(700)
-  expect(f.locator('.st-key-visual_features .js-plotly-plot')).to_be_visible()
+  expect(f.locator('.st-key-visual_portal_feature .js-plotly-plot')).to_be_visible()
  passed('Portal Feature Usage switches all four measures, units and rankings')
  for metric in ['Active users','Avg engagement / active user','CTA clicks','Page views']:
   choose(f,'Trend metric',metric);pg.wait_for_timeout(500)
  passed('Usage trend selects compatible single-unit measures')
- f.locator('.st-key-visual_features .barlayer .point').last.click(force=True);pg.wait_for_timeout(900)
+ f.locator('.st-key-visual_portal_feature .barlayer .point').last.click(force=True);pg.wait_for_timeout(900)
  expect(f.get_by_test_id('stMetricValue').nth(3)).not_to_have_text('211')
  assert int(f.get_by_test_id('stMetricValue').nth(3).inner_text())<211
  f.get_by_role('button',name='Clear filters',exact=True).click();pg.wait_for_timeout(700)

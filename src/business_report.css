@@ -16,8 +16,9 @@ header[data-testid="stHeader"],.stAppToolbar,[data-testid="stToolbar"]{display:n
 .st-key-report_canvas [data-testid="stVerticalBlock"]{gap:6px}
 .st-key-report_canvas [data-testid="stElementContainer"]{flex-shrink:0!important}
 .st-key-report_canvas [data-testid="stVerticalBlock"] > *{flex-shrink:0!important}
-.st-key-report_canvas [data-testid="stHorizontalBlock"]{gap:12px;min-width:0}
+.st-key-report_canvas [data-testid="stHorizontalBlock"]{gap:12px;min-width:0;align-items:stretch}
 .st-key-report_canvas [data-testid="stColumn"]{min-width:0}
+.st-key-report_canvas [data-testid="stColumn"] > [data-testid="stVerticalBlock"]{align-self:stretch;min-width:0}
 .st-key-report_canvas h2{font-size:24px;padding:0;line-height:1.2}
 .st-key-report_canvas h3{font-size:20px;padding:0;line-height:1.2}
 .st-key-report_canvas [data-testid="stCaptionContainer"] p{font-size:12px;line-height:1.2}
@@ -47,8 +48,9 @@ body:has(.st-key-report_host) header .stMainMenu,
 body:has(.st-key-report_host) header .stToolbarActions{display:none!important}
 [data-testid="stExpandSidebarButton"],[data-testid="stSidebarCollapsedControl"]{display:flex!important;visibility:visible!important;opacity:1!important;position:fixed!important;top:8px!important;left:8px!important;z-index:1002!important;background:#18364f!important;border-radius:4px;pointer-events:auto!important;min-width:36px;min-height:36px}
 [data-testid="stExpandSidebarButton"] *,[data-testid="stSidebarCollapsedControl"] *{color:#fff!important}
-.st-key-report_canvas [class*="st-key-benchmark_card_"]{background:white;border:1px solid var(--line);border-top:3px solid var(--teal);padding:5px 8px;min-height:140px;gap:2px}
+.st-key-report_canvas [class*="st-key-benchmark_card_"]{background:white;border:1px solid var(--line);border-top:3px solid var(--teal);padding:4px 8px;min-height:88px;gap:2px}
 .st-key-report_canvas [class*="st-key-benchmark_card_"] [data-testid="stMetric"]{border:0;padding:0;background:transparent;min-height:0}
+.st-key-report_page_3 [class*="st-key-benchmark_card_"]{min-height:97px}
 .benchmark-reference{font-size:13px;line-height:1.2;white-space:normal;overflow-wrap:normal}
 .benchmark-value{color:#E58A18;font-size:13px;font-weight:700;line-height:1.2}
 .benchmark-difference,.benchmark-secondary{font-size:13px;font-weight:600;line-height:1.2;color:#46525c}
@@ -65,7 +67,7 @@ body:has(.st-key-report_host) header .stToolbarActions{display:none!important}
 
 
 /* Service cards need less blank space, preserving the existing chart dimensions. */
-.st-key-service_operations [class*="st-key-benchmark_card_"]{min-height:110px!important}
+.st-key-service_operations [class*="st-key-benchmark_card_"]{min-height:88px!important}
 /* Native information buttons stay open until dismissed; no custom popup logic. */
 [class*="st-key-info_heading_"]{gap:0!important}
 [class*="st-key-info_heading_"] [data-testid="stHorizontalBlock"]{gap:4px!important;align-items:center}

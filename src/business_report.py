@@ -70,8 +70,8 @@ def selection(key,target,axis='y'):
         if axis=='customdata' and isinstance(value,(list,tuple)):value=value[0]
         if value is not None:st.session_state[target]=value
 
-def chart(title,figure,width=440,height=225,key=None,target=None,axis='y',help_id=None):
-    with st.container(border=True,key=f'visual_{key or title}'):
+def chart(title,figure,width=440,height=225,key=None,target=None,axis='y',help_id=None,container=True):
+    def render_chart():
         from src.ga_assessment import help_text
         from src.presentation_help import title as info_title
         info_title(title,key=help_id or key or title)
@@ -92,6 +92,11 @@ def chart(title,figure,width=440,height=225,key=None,target=None,axis='y',help_i
             st.plotly_chart(figure,width='stretch',key=widget,config=config,selection_mode='points',
                             on_select=lambda:selection(widget,target,axis))
         else:st.plotly_chart(figure,width='stretch',config=config)
+    if container:
+        with st.container(border=True,key=f'visual_{key or title}'):
+            render_chart()
+    else:
+        render_chart()
 
 def bars(data,label,value,colour=COLOURS[0],text=None):
     data=data.loc[pd.to_numeric(data[value],errors='coerce').notna()].copy()
@@ -117,6 +122,8 @@ def metrics(items,references=None):
         if references:
             with col.container(key=f'benchmark_card_{i}'):
                 col_note=note
+                if reference:
+                    col_note+=f'\n\n{benchmark_help(reference[0])}'
                 st.metric(title,value,help=col_note)
                 if reference:
                     st.html('<div class="benchmark-reference">'+reference_markup(*reference)+'</div>')
@@ -287,8 +294,10 @@ def needs(tables,dates,grain):
 def feedback(tables,dates):
     events,_,_=filtered(tables,dates);events=events.loc[events.event_name.eq('feedback_submit')];types=events.feedback_type.fillna('Unclassified').str.lower();types=types.where(types.isin(['positive','negative','general']),'Unclassified')
     total=len(types);negative=int(types.eq('negative').sum())
-    metrics([('Feedback submissions',total,'GA submission population.'),('Positive',int(types.eq('positive').sum()),'GA ratings.'),('Negative',negative,'GA ratings.'),('General',int(types.eq('general').sum()),'GA ratings.'),('Negative submission share',fraction(negative,total),'Negative / all GA submissions, including general feedback.')])
     positive=int(types.eq('positive').sum())
+    rated=positive+negative
+    positive_rate=positive/rated if rated else None
+    metrics([('Feedback submissions',total,'GA submission population.'),('Positive',positive,'GA ratings.'),('Negative',negative,'GA ratings.'),('General',int(types.eq('general').sum()),'GA ratings.'),('Negative submission share',fraction(negative,total),'Negative / all GA submissions, including general feedback.'),('Positive rating rate',fraction(positive,rated),'Positive / (positive + negative) ratings. General feedback is excluded. The 90% value is a proposed internal target, pending confirmation.')],references={5:('positive_rating',positive_rate)})
     st.session_state.feedback_binary_context={'positive':positive,'negative':negative,'total':total}
 
     cases,bridge=main_feedback(tables,dates);reason=st.session_state.get('m_reason','All')
@@ -300,11 +309,11 @@ def feedback(tables,dates):
     a,b,c=st.columns([3,5,4])
     with a:
         fig=px.bar(types.value_counts().rename_axis('Type').reset_index(name='Submissions'),x='Type',y='Submissions',text='Submissions',color_discrete_sequence=COLOURS)
-        chart('Feedback Received',fig,width=320,height=180,key='mix')
+        chart('Feedback Received',fig,width=320,height=210,key='mix')
     with b:
         summary=bridge.groupby('feedback_reason').feedback_id.nunique().rename('Cases').reset_index()
         summary['Display']=summary.Cases.map(lambda v:f'{v} ({v/cases.feedback_id.nunique():.0%})' if len(cases) else '—')
-        chart('Reasons for Negative Feedback',bars(summary,'feedback_reason','Cases',text='Display'),width=540,height=180,key='reasons',target='m_reason')
+        chart('Reasons for Negative Feedback',bars(summary,'feedback_reason','Cases',text='Display'),width=540,height=210,key='reasons',target='m_reason')
     with c:
         linked=bridge.merge(cases[['feedback_id','question_category']],on='feedback_id',validate='many_to_one')
         if reason!='All':linked=linked.loc[linked.feedback_reason.eq(reason)]

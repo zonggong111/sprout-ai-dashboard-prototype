@@ -16,22 +16,23 @@ def render(ui,tables,dates,grain,legacy):
  a,b,c=st.columns([3,4.5,4.5])
  with a:
   fig=go.Figure(go.Funnel(y=funnel.Stage,x=funnel.Users,textinfo='value+percent initial',marker_color=ui.COLOURS))
-  ui.chart('User Journey to iSprout AI',fig,height=180,key='funnel')
+  ui.chart('User Journey to iSprout AI',fig,height=220,key='funnel')
  with b:
   routes=sessions.groupby('Entry route').agg(Entries=('Session','size'),Sends=('Send after entry','sum')).reset_index()
   fig=go.Figure()
   for field,label,color in [('Entries','Entry sessions',ui.COLOURS[1]),('Sends','Send after entry',ui.COLOURS[0])]:fig.add_bar(y=routes['Entry route'].map(legacy._human_label),x=routes[field],orientation='h',name=label,customdata=routes[['Entry route']],marker_color=color)
-  fig.update_layout(barmode='group');ui.chart('Chat Engagement by Entry Point',fig,height=180,key='routes',target='m_route',axis='customdata')
+  fig.update_layout(barmode='group');ui.chart('Chat Engagement by Entry Point',fig,height=220,key='routes',target='m_route',axis='customdata')
  with c:
-  metric=st.selectbox('Activity measure',['Chat-entry sessions','Send events'],key='journey_activity_metric',help=control('Activity measure'))
-  freq={'Day':'D','Week':'W-SUN','Month':'M'}[grain];work=events.copy();work['period']=pd.to_datetime(work.event_timestamp,utc=True).dt.tz_localize(None).dt.to_period(freq).dt.start_time
-  rows=[]
-  for date,g in work.groupby('period'):
-   if metric=='Send events':n=g.event_name.eq('chat_message_sent').sum()
-   else:n=g.loc[g.chat_entry_event_flag.astype(str).str.lower().eq('true'),['user_id_anonymised','session_id']].drop_duplicates().shape[0]
-   rows.append({'period':date,'Value':n})
-  periods=pd.period_range(dates[0],dates[1],freq=freq).start_time;data=pd.DataFrame(rows,columns=['period','Value']).set_index('period').reindex(periods).rename_axis('period').reset_index()
-  ui.chart(f'{grain} activity · {metric.lower()}',p.line(data,grain),height=135,key='activity')
+  with st.container(border=True,key='visual_journey_activity'):
+   metric=st.selectbox('Activity measure',['Chat-entry sessions','Send events'],key='journey_activity_metric',help=control('Activity measure'))
+   freq={'Day':'D','Week':'W-SUN','Month':'M'}[grain];work=events.copy();work['period']=pd.to_datetime(work.event_timestamp,utc=True).dt.tz_localize(None).dt.to_period(freq).dt.start_time
+   rows=[]
+   for date,g in work.groupby('period'):
+    if metric=='Send events':n=g.event_name.eq('chat_message_sent').sum()
+    else:n=g.loc[g.chat_entry_event_flag.astype(str).str.lower().eq('true'),['user_id_anonymised','session_id']].drop_duplicates().shape[0]
+    rows.append({'period':date,'Value':n})
+   periods=pd.period_range(dates[0],dates[1],freq=freq).start_time;data=pd.DataFrame(rows,columns=['period','Value']).set_index('period').reindex(periods).rename_axis('period').reset_index()
+   ui.chart(f'{grain} activity · {metric.lower()}',p.line(data,grain),height=150,key='activity',container=False)
  a,b=st.columns([4,8])
  with a:
   inputs=ui.x.question_input_types(events)
@@ -39,5 +40,5 @@ def render(ui,tables,dates,grain,legacy):
  with b:
   intensity=ui.x.conversation_intensity(q)
   ui.chart('Questions per Conversation',px.bar(intensity,x='intensity',y='conversations',text='conversations',color_discrete_sequence=ui.COLOURS),height=165,key='intensity')
- st.caption('Funnel: same user/session, ordered portal visit → AI entry → Send event. Conversation-start and confirmed-delivery events remain unavailable. Typed/suggested counts use explicit mock tags, not subtraction. Backend conversations and GA events remain separate.')
+ st.caption('Funnel: same user/session, ordered portal visit → AI entry → Send event. Conversation-start and confirmed-delivery events remain unavailable. Typed/suggested counts use explicit mock tags, not subtraction. Backend conversations and GA events remain separate. External context only: UPAL monthly repeat users 44%; Parkinson chatbot depth mean 3.02 messages, median 2, single-message 42.4%. Neither is a comparable local target.')
  st.session_state.journey_summary=pd.DataFrame([{'Measure':'Ordered entry-to-Send sessions','Value':ui.fraction(sent,entries),'Population':route},{'Measure':'Send events','Value':messages,'Population':'All GA-shaped routes'},{'Measure':'Questions','Value':len(q),'Population':'Separate backend logs'}])

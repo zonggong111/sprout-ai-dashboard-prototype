@@ -46,7 +46,7 @@ def trend(e,grain,bounds,targets=None,height=275,criteria=None):
  for index,rate in enumerate(sorted(set(targets.values()))):
   fig.add_hline(y=rate,line_dash='dash' if index==0 else 'dot',line_width=2,line_color='#E58A18')
  # Fixed reference key remains readable even when configurable targets are close.
- target_text='Provisional targets<br>'+'<br>'.join(f'{name}: {value:.0%}' for name,value in targets.items())
+ target_text='Historical Beta<br>'+'<br>'.join(f'{name}: {value:.0%}' for name,value in targets.items())
  fig.add_annotation(text=target_text,x=1.02,y=1,xref='paper',yref='paper',xanchor='left',yanchor='top',align='left',showarrow=False,font=dict(size=11,color='#8b582c'))
  fig.update_layout(height=height,margin=dict(l=40,r=125,t=40,b=28),font=dict(family='Arial',size=13),legend=dict(orientation='h',x=0,y=1.14),legend_title_text='',paper_bgcolor='white',plot_bgcolor='white')
  fig.update_yaxes(range=[-.02,1.12],tickformat='.0%',title=None)

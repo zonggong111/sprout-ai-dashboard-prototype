@@ -1,6 +1,6 @@
 # Main Dashboard Power BI build guide
 
-The report has five Page Navigator destinations. Related chart groups are now simultaneously visible within each page. MAIN_DASHBOARD_ANALYTICAL_LAYOUT.md specifies the integrated layout and supersedes the former primary bookmark-view arrangement. The inventory below retains original group names solely to trace the original visual definitions.
+The current report has six Page Navigator destinations. Related chart groups are visible within each page. MAIN_DASHBOARD_ANALYTICAL_LAYOUT.md describes the integrated layout. The older inventory below traces original visual definitions; the current six-page mapping appears at the end of this guide.
 
 ## Visual inventory
 
@@ -45,9 +45,17 @@ Filter means recompute in the new context. All unlisted visual-to-visual pairs u
 
 The reason bar and case Table are visible together. In Power BI use a linked Reason slicer and case Table in the right evidence region. Use a native Drillthrough action from a reason or a case visual when navigating to a different report page.
 
+## Benchmark and alignment refinement
+
+The current benchmark definitions and source links are maintained centrally in `src/benchmarks.py`; affected metric definitions are in `src/master_catalog.py`. The 51% GA4 Engagement Rate reference is not applied to engagement seconds/session. It remains contextual until engaged-session and total-session fields are validated. UPAL's 44% monthly repeat-user result and the Parkinson's chatbot conversation-depth results are context only because their periods/definitions are not established as comparable. Parent Feedback now includes Positive Rating Rate = positive / (positive + negative), excluding general feedback, with a proposed 90% internal target pending confirmation. The PICU study's 44/46 result is contextual evidence, not an industry standard.
+
+Keep the existing Negative Submission Share definition and all original rates. The historical Beta references remain Information and Recommendation Accuracy/Quality at 80% and Guardrail Safety at 100%; these are not approved production targets. Google Core Web Vitals LCP/INP are future Metric Dictionary requirements only until the corresponding real-user telemetry exists.
+
+For layout parity, retain the native 1440 × 810 grid and align visual boundaries within each row. Group a local measure selector with its chart; set neighboring charts to the same row height. The Portal Reach trend/heatmap row and feature-usage row, the Usage & Journey selector/chart row, and the Feedback mix/reason/Matrix row use these shared boundaries. Exact target statuses, native visual mappings and selector/filter handling are documented in `04_POWERBI_IMPLEMENTATION_GUIDE.md` and `05_INTERACTION_MATRIX.md`.
+
 ## Selection Pane, bookmarks and reset
 
-1. Create five custom 1440 × 810 pages, one per destination. Keep page navigation outside the content grid in the Streamlit preview. Use Power BI Fit to page.
+1. Create six custom 1440 × 810 pages, one per destination. Keep page navigation outside the content grid in the Streamlit preview. Use Power BI Fit to page.
 2. On each merged page group the main visual sets in the Selection Pane. Name them Usage and Journey, Topic Trends and Recurring Questions, or Overview and Cases. Allocate separate non-overlapping regions beneath the shared report header and slicers; keep both sets visible.
 3. Keep Usage and Journey, Topic and Recurring Questions, and Feedback analysis and Cases visible simultaneously. Use Display-only bookmarks solely for supplementary technical details. Keep Data off for display-only bookmarks.
 4. In the traceability state, reserve the lower 320 logical pixels of the detail body for a Table visual. Keep its location constant. Use a dedicated Traceability visibility group with the back action and let the Table scroll internally. The overview and traceability groups use separate display states, so chart geometry stays intact and no detail overlays a chart.
@@ -57,3 +65,46 @@ The reason bar and case Table are visible together. In Power BI use a linked Rea
 ## Validation boundary
 
 The Streamlit prototype implements these view states locally using standard report buttons, filters and fixed content areas. Preview testing in Chrome on macOS cannot establish native Power BI Desktop or Windows Chrome/Edge behavior. Validate those separately before deployment.
+
+## Current six-page visual-by-visual native mapping
+
+The current report has six Main destinations: Portal Reach & Engagement, iSprout AI Usage & Journey, Parent Needs, Parent Feedback, Can iSprout AI Answer Parents' Questions?, and Operations & AI Quality. The older five-page inventory above is historical traceability; the mapping below governs the current prototype. The exact field, counting rule, population and limitation for each ID are in the in-app Metric Dictionary (`src/master_catalog.py`).
+
+| Current visual IDs | Native Power BI equivalent and interaction |
+|---|---|
+| PR-K01–PR-K06 | Six Cards. PR-K06 shows N/A until GA4 engaged and total sessions exist. The 51% published median is context only. |
+| PR-V01 | Line chart with one Field Parameter measure, Date Table and Day/Week/Month grain parameter. |
+| PR-F01–PR-F04 | One ranked bar chart switched by Field Parameter or disconnected measure selector; selection filters only source-compatible portal records. |
+| PR-V03 | Matrix with weekday rows, Singapore-hour columns and conditional background formatting; select a cell to filter compatible events. |
+| PR-V04 | Clustered horizontal bar chart of independent first-login and returning sets; N/A remains blank, never zero. |
+| PR-V05–PR-V06 | Native horizontal bar charts; PR-V06 and PR-D01 use a dedicated page or drillthrough to source rows. |
+| UJ-K01–UJ-K05 | Five Cards; the UJ-K05 research values are context text, not target comparisons. |
+| UJ-V01 | Funnel visual with ordered, linked user/session stages. |
+| UJ-V02 | Clustered horizontal bar chart with native Edit Interactions filtering linked entry sessions. |
+| UJ-V03 | Line chart with a measure selector and Day/Week/Month Date Table grain. The selector and plot form one visual group. |
+| UJ-V04–UJ-V05 | Native column charts, preserving separate GA event and backend conversation populations. |
+| PN-K01–PN-K03 | Three Cards; undated historical group counts stay independent of selected reporting dates. |
+| PN-V01–PN-V02 | Ranked horizontal bar charts; selection filters case IDs where an explicit relationship exists. |
+| PN-V03 | Native line chart by Date Table period and topic. |
+| PF-K01–PF-K06 | Six Cards. PF-K06 uses positive/(positive+negative); general feedback is excluded. A 90% proposed target may be shown with text and an orange reference, never as an approved standard. |
+| PF-V01 | Native column chart of submission categories. |
+| PF-V02 | Ranked horizontal bar chart of distinct linked negative cases; reason tags may overlap. |
+| PF-V03 | Matrix with conditional background formatting and native topic/case filtering. |
+| AA-K01–AA-K04 | Four Cards; fallback signals are separate from exclusive primary outcomes. |
+| AA-V01 | Native 100% stacked bar for one exclusive primary outcome per pair. |
+| AA-V02–AA-V04 | Native matrices with conditional formatting and source-compatible Edit Interactions; use pair ID drillthrough for full evidence. |
+| AA-D01 | Native bar chart and case drillthrough for separate backend logs; do not join unrelated Beta/GA aggregates. |
+| EP-K01–EP-K06 | Six Cards; distinguish any assessment from all required checks complete. |
+| EP-V01 | Native line chart of weighted pass rates with orange dashed historical Beta reference series at A/Q 80% and Safety 100%; eligible checks drive numerators/denominators. |
+| EP-V02–EP-V03 | Native Matrix with conditional formatting, numerator/denominator, applicability blanks and red adverse text against historical Beta references. |
+| EP-D01 | Separate native compare page with Date Table periods, DAX weighted pass measures and bookmarks/drillthrough. |
+| FI-K01–FI-K03 | Three Cards filtered within one selected evaluation-source layer. |
+| FI-V01–FI-V03 | Ranked bar charts and Edit Interactions over the explicit case/reason bridge. |
+| FI-V04 | Native Matrix of failed/eligible evaluated checks by measure. |
+| SO-K01–SO-K05 | Five Cards with explicitly proposed or illustrative service references; API/AI latency is never labelled LCP or INP. |
+| SO-V01–SO-V02 | Native line charts with Date Table and service-specific measures; use a dashed DAX reference series only for a comparable metric. |
+| SO-V03 | Native bar chart of illustrative service alerts. |
+| PN-E01, PF-E01, AA-E01, FI-E01 | Native Tables with wrapped question/response text, deliberate column widths, case ID drillthrough and Back button. |
+| OPS-VITAL-LCP, OPS-VITAL-INP | Future Metric Dictionary requirements, not current visuals. Add native Card/line only after real-user p75 telemetry exists. |
+
+Shared controls use native between-date slicers, Date Table/Field Parameters for grain, Field Parameters or disconnected selector measures for metric switching, Page Navigator or Bookmark Navigator for report views, Clear All Slicers/bookmark reset, and native information buttons plus Selection Pane/bookmarks for the persistent explanations. The Streamlit click-to-open detail screen maps to a native Drillthrough page; no custom visual or JavaScript is required. If a browser interaction's mechanics differ, preserve its selected context and business result through these native controls.

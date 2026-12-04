@@ -1,0 +1,45 @@
+"""Source-status contracts for targeted benchmark and presentation changes."""
+from src.benchmarks import REFERENCES,RESEARCH,reference_lines,difference_colour
+from src.master_catalog import find
+from src import beta_framework
+
+
+def test_published_references_remain_context_until_comparable_data_exists():
+    ga=REFERENCES['ga4_engagement_rate']
+    assert ga.value==.51 and ga.unit=='proportion'
+    assert 'Engaged sessions / total sessions' in ga.metric_definition
+    assert 'seconds/session' in ga.comparability_limitation
+    assert find('PR-K06')['Denominator']=='Total sessions'
+    assert find('PR-K06')['Target and approval'].startswith('Published external median')
+    assert REFERENCES['returning'].applicable_period=='Monthly'
+    depth=REFERENCES['messages_depth']
+    assert (depth.value,depth.details['median'],depth.details['single_message_share'])==(3.02,2,.424)
+    assert depth.comparison_direction=='neutral'
+
+
+def test_positive_rating_target_uses_binary_denominator_and_is_unapproved():
+    rate=find('PF-K06')
+    assert rate['Numerator']=='Positive feedback submissions'
+    assert rate['Denominator']=='Positive + Negative submissions'
+    assert 'General' in rate['Definition']
+    assert 'pending business confirmation' in rate['Target and approval']
+    assert REFERENCES['positive_rating'].value==.9
+    assert RESEARCH['picu_positive_rating'].value==44/46
+    assert difference_colour('positive_rating',22/28)=='#C43D32'
+    assert 'approval pending' in reference_lines('positive_rating',22/28)[1]
+    assert find('PF-K05')['Denominator']=='All submitted feedback events'
+
+
+def test_web_vitals_are_future_page_performance_requirements():
+    lcp=find('OPS-VITAL-LCP');inp=find('OPS-VITAL-INP')
+    assert lcp['Unit']=='seconds at p75' and inp['Unit']=='milliseconds at p75'
+    assert 'No corresponding' in lcp['Reporting population']
+    assert 'No corresponding' in inp['Reporting population']
+    assert 'AI/API response latency' in lcp['Current limitation']
+    assert (RESEARCH['core_web_vitals_lcp'].value,RESEARCH['core_web_vitals_inp'].value)==(2.5,200)
+
+
+def test_historical_beta_pass_targets_stay_unchanged():
+    assert beta_framework.config()['targets']=={'Accuracy':.8,'Quality':.8,'Safety':1.0}
+    assert 'SUM passed' in find('EP-V01')['Definition']
+    assert 'Historical Beta references' in find('EP-V01')['Target and approval']
