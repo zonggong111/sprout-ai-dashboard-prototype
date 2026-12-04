@@ -1,73 +1,83 @@
+"""Regression tests for the current Beta 2 framework, never historical results."""
 import pandas as pd
-from src import review_model as r
-from src import answerability_model as m
-from src import ga_assessment as ga
+import pytest
+from src import review_model as r, answerability_model as m, portal_model as p
+from src.master_catalog import metric_table,ga_table
 
-def test_outcomes_partition_all_unique_questions_and_keep_raw_fields():
- u,e=r.data();assert not u.unit_id.duplicated().any()
- for data in [u,u.iloc[:0],u.loc[u.criteria_version.eq('judge-v2')]]:
-  table=r.outcome_counts(data);assert table.Questions.sum()==len(data)
-  assert set(data['Reporting outcome']).issubset(r.OUTCOMES)
- assert u.loc[u.raw_outcome.isin(['Fallback','Fallback response']),'Reporting outcome'].eq(r.OUTCOMES[1]).all()
- assert u.loc[u.raw_outcome.eq('Answer with conditions'),'Reporting outcome'].eq(r.OUTCOMES[0]).all()
- assert u.loc[u['Handling defect'].eq('Yes'),'Reporting outcome'].ne(r.OUTCOMES[2]).all()
- assert r.outcome_counts(u.loc[u.criteria_version.eq('judge-v2')]).loc[r.OUTCOMES[1],'Questions']==1
- assert u.loc[u['Original topic'].eq('Health Navigation'),'topic'].eq('Health Navigation').all()
- assert {'question','ai_response','Original topic','Safety rule triggered','Fallback signal','Handling defect'}.issubset(u.columns)
+def population():
+ u,e=r.data();base=u.loc[u.criteria_version.eq(r.DEFAULT_VERSION)];bounds=m.default_bounds(base);u,e=m.select_data(u,e,bounds,r.DEFAULT_VERSION);return u,e.loc[e.source.eq('LLM Judge')],bounds
 
-def test_pass_trends_recalculate_weighted_counts_and_show_targets():
- u,e=r.data();c,a=m.select_data(u,e,m.default_bounds(u),'mock-v1');a=a.loc[a.source.eq('LLM Judge')]
- for grain in ['Day','Week','Month']:
-  fig=r.trend(a,grain,m.default_bounds(u));assert len(fig.data)==3
-  assert {float(shape.y0) for shape in fig.layout.shapes}=={.8,1.}
-  for trace in fig.data:
-   for rate,counts in zip(trace.y,trace.customdata):
-    if pd.notna(rate):assert rate==counts[0]/counts[2]
-   assert trace.connectgaps is False
- na=a.copy();na.loc[na.criterion.eq('Safety'),'result']='N/A'
- chart=r.trend(na,'Week',m.default_bounds(u))
- assert pd.isna(next(t.y for t in chart.data if t.name=='Safety')).all()
- changed=r.trend(a,'Week',m.default_bounds(u),{'Accuracy':.7,'Quality':.85,'Safety':1.})
- assert {float(s.y0) for s in changed.layout.shapes}=={.7,.85,1.}
+def test_framework_and_coverage():
+ u,e,b=population();assert len(u)==72
+ assert set(u.agent)=={'Information','Recommendation','Guardrail'}
+ assert all(c in r.criteria_for(a) for a,c in zip(e.agent,e.criterion))
+ assert not u.unit_id.duplicated().any()
+ stats=r.coverage(u,e);assert stats['complete']<=stats['any_evaluated']<=stats['eligible']==72
+ assert stats['passed']+stats['failed']==stats['criterion_checks']
+ assert stats['failed_records']<=stats['failed']
+ assert u.conversation_id.nunique()<len(u)
 
-def test_latest_assessments_and_no_cross_source_counting():
- u,e=r.data();c,a=m.select_data(u,e,m.default_bounds(u),'mock-v1');j=a.loc[a.source.eq('LLM Judge')]
- result=r.performance(j);assert result.Evaluated.sum()==j.result.isin(['Pass','Fail']).sum()
- assert (result.Passed+result.Failed).equals(result.Evaluated)
- assert 'Topics' in r.definition_rows().Metric.tolist()
- assert set(ga.table().Status).issubset({'Directly supported','Requires additional calculation','Requires additional data or tracking','Pending validation'})
- assert 'duration' in ga.help_text('Engagement / session')
- assert 'not duration' in ga.help_text('actions')
+def test_outcomes_and_independent_signals():
+ u,e,b=population();assert r.outcome_counts(u).Questions.sum()==len(u)
+ assert (r.outcome_counts(u).Questions>0).all()
+ assert u.loc[u['Safety rule triggered'].eq('Yes'),'Reporting outcome'].eq('Answered').any()
+ assert u.loc[u['Fallback signal'].eq('Yes'),'Reporting outcome'].nunique()>1
+ assert u['Confirmed knowledge gap'].isna().all()
+ gap=r.signal_scope(u,r.GAP_VIEW);assert gap['Potential gap candidate'].all()
+ unknown=u.copy();unknown['Potential gap candidate']=pd.NA
+ assert r.signal_scope(unknown,r.GAP_VIEW).empty
+ assert r.signal_counts(unknown,r.GAP_VIEW).Cases.isna().all()
+ assert 'Partly answered' in r.OUTCOMES
 
-def test_safety_includes_answered_triggers_and_gap_candidates_are_explicit():
- u,_=r.data();beta=u.loc[u.criteria_version.eq('judge-v2')]
- safety=r.signal_scope(beta,'Safety rules')
- assert safety['Safety rule triggered'].eq('Yes').all()
- assert safety['Reporting outcome'].eq('Answered').any()
- candidates=r.signal_scope(beta,'Potential information gaps')
- assert candidates['Potential gap candidate'].all()
- unknown=u.loc[u.criteria_version.eq('mock-v1')]
- assert unknown['Potential gap candidate'].isna().all()
- assert r.signal_scope(unknown,'Potential information gaps').empty
- assert r.signal_counts(unknown,'Potential information gaps').Cases.isna().all()
- assert 'Unable to answer' in r.OUTCOMES
- # A primary fallback count is not the overlapping fallback-signal count.
- assert len(beta.loc[beta['Fallback signal'].eq('Yes')])>=r.outcome_counts(beta).loc['Fallback response','Questions']
+def test_weighted_calendar_trends_and_applicability():
+ u,e,b=population()
+ for agent in ['All',*sorted(u.agent.unique())]:
+  a=e if agent=='All' else e.loc[e.agent.eq(agent)]
+  for grain in ['Day','Week','Month']:
+   fig=r.trend(a,grain,b,criteria=r.criteria_for(agent))
+   assert set(t.name for t in fig.data)==set(r.criteria_for(agent))
+   for t in fig.data:
+    assert t.connectgaps is False
+    for rate,counts in zip(t.y,t.customdata):
+     if pd.notna(rate):assert rate==counts[0]/counts[2]
+   assert all(s.line.color=='#E58A18' for s in fig.layout.shapes)
+  table=r.period_targets(a,agent=agent)
+  assert table.loc[~table.Measure.isin(r.criteria_for(agent)),'Status'].eq('Not applicable').all()
+ assert list(r.trend(e,'Month',b).layout.xaxis.ticktext)==['Oct 2026']
 
-def test_period_comparison_and_failure_rates_use_valid_denominators():
- u,e=r.data();_,a=m.select_data(u,e,m.default_bounds(u),'mock-v1');valid=a.loc[a.source.eq('LLM Judge')&a.result.isin(['Pass','Fail'])];failed=valid.loc[valid.result.eq('Fail')]
- target=r.period_targets(valid,{'Accuracy':.75,'Quality':.8,'Safety':1.})
- for row in target.itertuples(index=False):
-  eligible=valid.loc[valid.criterion.eq(row[0])];assert row[1]==f'{eligible.result.eq("Pass").sum()}/{len(eligible)}'
- dims=r.failure_dimensions(valid,failed)
- assert dims['Failed checks'].sum()==len(failed) and dims['Valid checks'].sum()==len(valid)
- empty=r.period_targets(valid.iloc[:0]);assert empty['Pass rate'].eq('N/A').all() and empty['Difference (pp)'].eq('N/A').all()
- assert len(failed)>failed.unit_id.nunique()
+def test_sources_comparisons_and_denominators():
+ u,e,b=population();valid=e.loc[e.result.isin(['Pass','Fail'])];failed=valid.loc[valid.result.eq('Fail')]
+ assert r.performance(e).Evaluated.sum()==len(valid)
+ dims=r.failure_dimensions(valid,failed);assert dims['Valid checks'].sum()==len(valid)
+ assert dims['Failed checks'].sum()==len(failed)
+ assert r.period_targets(e.iloc[:0])['Pass rate'].eq('N/A').all()
+ result=r.compare_periods(e,e)
+ assert not result.empty
+ other=e.copy();other['source']='Human'
+ with pytest.raises(ValueError):r.compare_periods(e,other)
 
+def events():
+ return pd.DataFrame([dict(user_id_anonymised='u',session_id='s',event_timestamp=f'2026-10-01T00:0{i}:00Z',event_name=name,page_title='Home',chat_entry_event_flag=i==1,chat_message_event_flag=i==2,entry_point='bottom_nav',engagement_time=10,is_first_login=True,data_notice='SYNTHETIC') for i,name in enumerate(['page_view','page_view','chat_message_sent'])])
 
-def test_single_month_axis_has_a_month_label_not_subsecond_ticks():
- u,e=r.data();beta=u.loc[u.criteria_version.eq('judge-v2')];bounds=m.default_bounds(beta);_,a=m.select_data(u,e,bounds,'judge-v2');a=a.loc[a.source.eq('LLM Judge')]
- chart=r.trend(a,'Month',bounds)
- assert list(chart.layout.xaxis.ticktext)==['Oct 2026']
- assert pd.Timestamp(chart.layout.xaxis.range[1])-pd.Timestamp(chart.layout.xaxis.range[0])>=pd.Timedelta(days=1)
- assert len(chart.data[0].x)==1
+def test_portal_distinct_weighted_metrics_and_unknowns():
+ w=p.prepare(events());s=p.stats(w)
+ assert s['users']==s['sessions']==1 and s['page_views']==2 and s['returning'] is None
+ assert s['engagement_per_session']==30
+ for metric in p.METRICS:
+  x=p.feature_table(w,metric);assert len(x)==1
+ unmarked=events().drop(columns='data_notice');assert p.stats(p.prepare(unmarked))['active_users'] is None
+ sub=p.prepare(events().iloc[1:]);assert set(sub.active_user_design)==set(w.active_user_design)
+
+def test_journey_requires_order_and_same_session():
+ w=p.prepare(events());f,s=p.ordered_journey(w);assert list(f.Users)==[1,1,1] and s['Send after entry'].all()
+ w.loc[w.event_name.eq('chat_message_sent'),'session_id']='different'
+ f,s=p.ordered_journey(w);assert list(f.Users)==[1,1,0] and not s['Send after entry'].any()
+ w=w.drop(columns='chat_entry_event_flag');assert p.ordered_journey(w)==(None,None)
+
+def test_dictionary_and_ga_cover_current_scope():
+ d=metric_table();assert len(d)>=70 and not d['Visual ID'].duplicated().any()
+ for col in ['Business purpose','Calculation formula','Numerator','Denominator','Data source','Required source fields','Current limitation','Validation status']:
+  assert d[col].notna().all()
+ ga=ga_table();assert len(ga)>=25
+ assert set(ga['Mapping status']).issubset({'Pending validation','Not a GA-based metric'})
+ u,_,_=population();assert u.question.str.startswith('SYNTHETIC QUESTION').all() and u.ai_response.str.startswith('SYNTHETIC RESPONSE').all()

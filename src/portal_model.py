@@ -1,0 +1,95 @@
+"""Traceable synthetic GA requirements models, never a production GA adapter."""
+import hashlib
+import pandas as pd
+import plotly.graph_objects as go
+
+METRICS={'Page views':('views','page_views'),'Active users':('users','active_users'),'Views / active user':('views/user','views_per_active_user'),'Avg engagement / active user':('seconds/user','engagement_per_active_user')}
+ACTION_LABELS={'child_card_select':'Select child profile','resource_card_click':'Click a resource card','complete_lq':'Click questionnaire button','view_health_plan':'Click Health Plan button','view_personalised_recommendations':'Click recommendations button'}
+
+def prepare(events):
+ w=events.copy();w['Original event name']=w.event_name;w['Original page name']=w.page_title.fillna('Page not recorded')
+ for legacy in ['complete_lq','view_health_plan','view_personalised_recommendations']:
+  mask=w.event_name.eq(legacy);w.loc[mask,'cta_label']=legacy;w.loc[mask,'event_name']='cta_click'
+ # Explicit synthetic flag used to exercise the proposed Active Users design.
+ # It is not a GA qualification rule and is never added to unlabelled/real input.
+ if 'is_active_user' in w:
+  w['active_user_design']=w.is_active_user.map(lambda v:v if isinstance(v,bool) else str(v).lower()=='true' if pd.notna(v) else pd.NA).astype('boolean')
+ elif 'data_notice' in w and w.data_notice.fillna('').str.contains('SYNTHETIC',case=False).all():
+  users=sorted(w.user_id_anonymised.dropna().unique());flags={u:int(hashlib.sha256(str(u).encode()).hexdigest()[:8],16)%5!=0 for u in users}
+  w['active_user_design']=w.user_id_anonymised.map(flags).astype('boolean')
+ else:w['active_user_design']=pd.Series(pd.NA,index=w.index,dtype='boolean')
+ w['Business function']=w['Original page name'].map(function_for)
+ w['System page']=w['Business function'].eq('System and access')
+ return w
+
+def function_for(title):
+ s=str(title).lower().replace('–',' ').replace('-',' ')
+ if any(t in s for t in ['login loading','session timeout','logged out','logout','authorisation error']):return 'System and access'
+ if 'questionnaire' in s:return 'Lifestyle questionnaire'
+ if 'snapshot' in s:return 'Wellbeing snapshot'
+ if 'health plan' in s:return 'Health Plan'
+ if 'resource' in s or 'article' in s:return 'Learning resources'
+ if 'chat' in s or 'sprout' in s:return 'iSprout AI chat'
+ if 'feedback' in s:return 'Feedback'
+ if 'home' in s or 'dashboard' in s:return 'Home and child dashboard'
+ if 'child' in s or 'account' in s:return 'Account and child access'
+ return 'Other / mapping pending'
+
+def stats(w):
+ users=w.user_id_anonymised.dropna().nunique();sessions=w[['user_id_anonymised','session_id']].dropna().drop_duplicates().shape[0]
+ duration=pd.to_numeric(w.get('engagement_time',pd.Series(float('nan'),index=w.index)),errors='coerce').sum(min_count=1)
+ flags=w.get('active_user_design',pd.Series(pd.NA,index=w.index,dtype='boolean'))
+ active=w.loc[flags.fillna(False),'user_id_anonymised'].dropna().nunique() if flags.notna().any() else None
+ views=int(w.event_name.eq('page_view').sum())
+ first=w.loc[w.is_first_login.astype(str).str.lower().eq('true'),'user_id_anonymised'].nunique() if 'is_first_login' in w else None
+ returning=w.loc[w.is_returning_user.astype(str).str.lower().eq('true'),'user_id_anonymised'].nunique() if 'is_returning_user' in w else None
+ return dict(users=users,sessions=sessions,page_views=views,active_users=active,views_per_active_user=views/active if active else None,engagement_per_active_user=duration/active if active and pd.notna(duration) else None,engagement_per_session=duration/sessions if sessions and pd.notna(duration) else None,total_engagement=duration,first=first,returning=returning,cta_clicks=int(w.event_name.eq('cta_click').sum()))
+
+def feature_table(w,metric,group='Business function',pages='All pages'):
+ if pages=='Business pages only':w=w.loc[~w['System page']]
+ elif pages=='System/access only':w=w.loc[w['System page']]
+ key=METRICS[metric][1];rows=[]
+ for name,g in w.groupby(group,dropna=False):
+  s=stats(g);rows.append({'Feature':name,'Value':s[key],'Original pages':', '.join(sorted(g['Original page name'].unique())),'Page type':'System/access' if g['System page'].all() else 'Business / mapping pending'})
+ return pd.DataFrame(rows,columns=['Feature','Value','Original pages','Page type']).sort_values('Value',ascending=False,na_position='last')
+
+def trend(w,metric,grain,bounds):
+ freq={'Day':'D','Week':'W-SUN','Month':'M'}[grain];work=w.copy();work['period']=pd.to_datetime(work.event_timestamp,utc=True).dt.tz_localize(None).dt.to_period(freq).dt.start_time
+ rows=[]
+ for date,g in work.groupby('period'):
+  s=stats(g);rows.append({'period':date,'Value':s['cta_clicks' if metric=='CTA clicks' else METRICS[metric][1]]})
+ periods=pd.period_range(bounds[0],bounds[1],freq=freq).start_time
+ data=pd.DataFrame(rows,columns=['period','Value']).set_index('period').reindex(periods).rename_axis('period').reset_index()
+ return data
+
+def line(data,grain,colour='#167c80'):
+ fig=go.Figure(go.Scatter(x=data.period,y=data.Value,mode='lines+markers',line_color=colour,connectgaps=False))
+ ticks=list(data.period[::max(1,(len(data)+6)//7)])
+ if len(data) and data.period.iloc[-1] not in ticks:ticks.append(data.period.iloc[-1])
+ half=pd.Timedelta(days={'Day':.5,'Week':3.5,'Month':15}[grain]);fig.update_xaxes(tickmode='array',tickvals=ticks,ticktext=[v.strftime('%b %Y' if grain=='Month' else '%d %b<br>%Y') for v in ticks],range=[data.period.iloc[0]-half,data.period.iloc[-1]+half] if len(data) else None)
+ if data.Value.notna().sum()==0:fig.add_annotation(text='Unavailable — no compatible records / source field',x=.5,y=.5,xref='paper',yref='paper',showarrow=False)
+ return fig
+
+def actions(w):
+ work=w.copy();work['Action code']=work.event_name.where(~work.event_name.eq('cta_click'),work.cta_label)
+ work=work.loc[work['Action code'].isin(ACTION_LABELS)].copy();work['Action']=work['Action code'].map(ACTION_LABELS)
+ return work
+
+def ordered_journey(w):
+ required={'user_id_anonymised','session_id','event_timestamp','chat_entry_event_flag','chat_message_event_flag'}
+ if not required.issubset(w):return None,None
+ work=w.dropna(subset=['user_id_anonymised','session_id']).copy();work['time']=pd.to_datetime(work.event_timestamp,utc=True,errors='coerce');work=work.loc[work.time.notna()]
+ portal_mask=work.event_name.eq('page_view')&~work.chat_entry_event_flag.astype(str).str.lower().eq('true')
+ portal_users=set(work.loc[portal_mask,'user_id_anonymised']);opened=set();sent=set();sessions=[]
+ for (user,session),g in work.groupby(['user_id_anonymised','session_id']):
+  g=g.sort_values('time');entries=g.loc[g.chat_entry_event_flag.astype(str).str.lower().eq('true')]
+  if entries.empty:continue
+  first=entries.iloc[0];messages=g.loc[g.chat_message_event_flag.astype(str).str.lower().eq('true')&g.time.gt(first.time)]
+  entry={'User':user,'Session':session,'Entry route':first.entry_point,'Send after entry':not messages.empty};sessions.append(entry)
+  views=g.loc[g.event_name.eq('page_view')&~g.chat_entry_event_flag.astype(str).str.lower().eq('true')&g.time.lt(first.time)]
+  if not views.empty:
+   opened.add(user)
+   if not messages.empty:sent.add(user)
+ rows=pd.DataFrame(sessions,columns=['User','Session','Entry route','Send after entry'])
+ funnel=pd.DataFrame({'Stage':['Portal visitors','AI opened after a page visit','Send event after AI entry'],'Users':[len(portal_users),len(opened),len(sent)]})
+ return funnel,rows

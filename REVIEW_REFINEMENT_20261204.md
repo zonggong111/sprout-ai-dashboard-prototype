@@ -1,5 +1,6 @@
 # 4 December review — implementation and confirmation register
 
+> Archived iteration: applicability and metric definitions below may describe older exports. Current synthetic runtime uses Information/Recommendation Accuracy and Quality, Guardrail Safety; see README and the in-app Metric Dictionary. This note is not validation of the missing combined Beta 2 workbook or current GA reports.
 ## Structure and business purpose
 
 Six navigation sections, in this order: Portal Reach & Engagement; iSprout AI Usage & Journey; Parent Needs; Feedback & Quality; Can iSprout AI Answer Parents' Questions?; Operations & AI Quality.

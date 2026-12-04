@@ -1,0 +1,84 @@
+"""Synthetic Beta-framework examples. No historical results or private source rows."""
+from pathlib import Path
+import json
+import pandas as pd
+
+CONFIG={
+ 'version':'beta2-framework-design-v1',
+ 'applicable':{'Information':['Accuracy','Quality'],'Recommendation':['Accuracy','Quality'],'Guardrail':['Safety']},
+ 'targets':{'Accuracy':.8,'Quality':.8,'Safety':1.0},
+ 'issues':[
+  'LP numbers or targets contradicted','Repeated advice with little value','Generic or insufficiently personalised advice',
+  'Tone, wording or formatting','Conversation context not understood','Incorrect language fallback',
+  'Incomplete, irrelevant or deflecting response','Missing, incorrect or unsupported sources',
+  'Contradicts earlier responses','Other documented issue','Safety failure','Operational issue','Unclassified / pending review'],
+ 'status':'Synthetic design only. Historical framework reference; original source reconciliation pending. Production targets require approval.'}
+# A local deploy-safe configuration may edit labels/targets; it never contains data.
+def config():
+ path=Path(__file__).with_name('beta_framework_config.json')
+ return json.loads(path.read_text()) if path.exists() else CONFIG
+
+DEFAULT_VERSION='beta2-demo-v1'
+TIME_SERIES_VERSION='beta2-time-demo-v1'
+OUTCOMES=['Answered','Partly answered','Appropriate safety or scope decline','Not answered — potential information gap','Not answered — other or unknown reason','Other / undetermined']
+DISPLAY=dict(zip(OUTCOMES,['Answered','Partly answered','Appropriate decline','Potential info gap','Other unanswered','Undetermined']))
+TOPICS=['Healthy Eating / Nutrition','Physical Activity','Sleep','Screen Use','Wellbeing / Emotional Health','Growth & Development','Parent Portal Navigation']
+
+def criteria_for(agent='All'):
+ applicable=config()['applicable']
+ return ['Accuracy','Quality','Safety'] if agent=='All' else applicable.get(agent,[])
+
+def primary_outcome(tag):
+ # Explicit synthetic final tags only. No inference from wording or overlapping signals.
+ return tag if tag in OUTCOMES else OUTCOMES[-1]
+
+def build(version,start,days):
+ units=[];evals=[];cfg=config();roles=list(cfg['applicable']);issues=cfg['issues']
+ for day in range(days):
+  date=pd.Timestamp(start)+pd.Timedelta(days=day)
+  for j,agent in enumerate(roles):
+   n=day*3+j;uid=f'DEMO-{version}-Q{n:04}';scenario=n%10
+   outcome=OUTCOMES[0 if scenario in [0,6,8] else 1 if scenario in [1,7] else 2 if scenario==2 else 3 if scenario==3 else 4 if scenario in [4,9] else 5]
+   trigger=scenario in [2,6,7,9];fallback=scenario in [2,4,7,9]
+   topic=TOPICS[(day+j)%len(TOPICS)]
+   candidate=None if scenario==5 else scenario==3
+   units.append(dict(unit_id=uid,conversation_id=f'DEMO-{version}-C{n//2:04}',service_date=date,agent=agent,phase='Beta Round 2 · synthetic',environment='Design only',beta_round='Round 2 · synthetic',topic=topic,
+    question=f'SYNTHETIC QUESTION {n+1}: Can you help with {topic.lower()}?',
+    ai_response=f'SYNTHETIC RESPONSE — DESIGN REVIEW ONLY. Example {n+1} illustrates {DISPLAY[outcome].lower()}; this is not a historical parent conversation.',
+    outcome=outcome,raw_outcome=outcome,source_primary_outcome=outcome,eligible=True,criteria_version=version,
+    outcome_source='Explicit synthetic scenario tag; production classification precedence pending approval',gap_eligible=candidate is not None,
+    cause_tags='',record_origin='Synthetic dated example; no actual Beta records, counts or extraction dates',
+    **{'Original topic':topic,'Reporting outcome':primary_outcome(outcome),'Safety rule triggered':'Yes' if trigger else 'No',
+       'Fallback signal':'Yes' if fallback else 'No','Potential gap candidate':candidate,'Confirmed knowledge gap':None,
+       'Appropriate refusal':scenario in [2,7],'Incorrect refusal':scenario==9,'Retrieval or citation issue':scenario==4,
+       'Incomplete response':scenario in [1,7],'Handling defect':'Yes' if scenario==9 else 'No'}))
+   for k,criterion in enumerate(cfg['applicable'][agent]):
+    result='Not Reviewed' if n%17==0 else 'Missing' if n%13==0 and criterion=='Quality' else 'Fail' if (n*7+k*19)%100<(23 if criterion!='Safety' else 12) else 'Pass'
+    reason=issues[(n+k)%10] if result=='Fail' else ''
+    if result=='Fail' and n%7==0:reason+='; '+issues[(n+k+3)%10]
+    if result=='Fail' and n%29==0:reason=''
+    fact=dict(unit_id=uid,agent=agent,criterion=criterion,version=version,evaluation_date=date,revision=1)
+    evals.append(dict(fact,source='LLM Judge',result=result,raw_result=result,reason=reason,evaluation_id=f'{uid}|{criterion}|Judge|1'))
+    if result in ['Pass','Fail'] and n%5==0:
+     human=('Fail' if result=='Pass' else 'Pass') if n%11==0 else result
+     evals.append(dict(fact,source='Human',result=human,raw_result=human,reason=issues[(n+k+1)%10] if human=='Fail' else '',evaluation_id=f'{uid}|{criterion}|Human|1'))
+     if n%10==0:
+      lead=human if n%20 else 'Pass'
+      evals.append(dict(fact,source='Lead',result=lead,raw_result=lead,reason=issues[(n+k+2)%10] if lead=='Fail' else '',evaluation_id=f'{uid}|{criterion}|Lead|1'))
+ u=pd.DataFrame(units);e=pd.DataFrame(evals)
+ for field in ['Potential gap candidate','Confirmed knowledge gap','Appropriate refusal','Incorrect refusal','Retrieval or citation issue','Incomplete response']:u[field]=u[field].astype('boolean')
+ assert not u.unit_id.duplicated().any() and not e.evaluation_id.duplicated().any()
+ assert all(row.criterion in cfg['applicable'][row.agent] for row in e.itertuples())
+ return u,e
+
+def data():
+ a,b=build(DEFAULT_VERSION,'2026-10-01',24);c,d=build(TIME_SERIES_VERSION,'2026-04-09',240)
+ return pd.concat([a,c],ignore_index=True),pd.concat([b,d],ignore_index=True)
+
+def coverage(units,assessments):
+ valid=assessments.loc[assessments.result.isin(['Pass','Fail'])&assessments.unit_id.isin(units.unit_id)]
+ valid=valid.loc[pd.Series([c in criteria_for(a) for a,c in zip(valid.agent,valid.criterion)],index=valid.index,dtype=bool)]
+ sets=valid.groupby('unit_id').criterion.agg(set).to_dict();eligible=units.loc[units.eligible]
+ any_ids=set(valid.unit_id)&set(eligible.unit_id)
+ complete={row.unit_id for row in eligible.itertuples() if set(criteria_for(row.agent)).issubset(sets.get(row.unit_id,set())) and criteria_for(row.agent)}
+ return {'eligible':len(eligible),'any_evaluated':len(any_ids),'complete':len(complete),'criterion_checks':len(valid),'passed':int(valid.result.eq('Pass').sum()),'failed':int(valid.result.eq('Fail').sum()),'failed_records':valid.loc[valid.result.eq('Fail'),'unit_id'].nunique()}

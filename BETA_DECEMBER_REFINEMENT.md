@@ -1,5 +1,6 @@
 # December Beta analysis and prototype refinement
 
+> Archived iteration: applicability and metric definitions below may describe older exports. Current synthetic runtime uses Information/Recommendation Accuracy and Quality, Guardrail Safety; see README and the in-app Metric Dictionary. This note is not validation of the missing combined Beta 2 workbook or current GA reports.
 ## Priority and governance
 
 The review planning assumption is formal GA availability in early January. Through December, prioritise Beta evaluation analysis, counting definitions, issue evidence and dashboard validation. Keep GA mapping and gap documentation in parallel; no new GA implementation is introduced in this refinement.

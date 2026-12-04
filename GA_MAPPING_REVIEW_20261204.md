@@ -1,5 +1,6 @@
 # GA mapping assessment — 4 December review
 
+> Archived iteration: applicability and metric definitions below may describe older exports. Current synthetic runtime uses Information/Recommendation Accuracy and Quality, Guardrail Safety; see README and the in-app Metric Dictionary. This note is not validation of the missing combined Beta 2 workbook or current GA reports.
 Original named GA exports were not found in this checkout. This assesses requirements against synthetic prototype fields, not production certification. Directly supported means a standard GA concept, conditional on property, identity, scope and export validation. Empty UAT does not establish missing production tracking.
 
 Engagement duration measures time. Recorded portal actions measure frequency. These are different metrics.

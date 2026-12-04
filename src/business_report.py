@@ -17,7 +17,7 @@ from src.report_model import (beta_sources,case_facts,filter_beta,beta_kpis,agen
                               dimension_matrix,main_feedback,DIMENSIONS)
 
 APP=Path(__file__).resolve().parents[1]
-PAGES=['Portal Reach & Engagement','iSprout AI Usage & Journey','Parent Needs','Feedback & Quality',
+PAGES=['Portal Reach & Engagement','iSprout AI Usage & Journey','Parent Needs','Parent Feedback',
        'Operations & AI Quality','Parent Needs & Answerability','Agent Performance & Failure Insights',"Can iSprout AI Answer Parents' Questions?"]
 COLOURS=['#167c80','#507f9e','#b77138','#756499','#a95654']
 PURPOSES=['Who reaches the portal, when, and which content do they use?',
@@ -48,6 +48,10 @@ def clear():
     if st.session_state.get('report_page') in (4,7):
         from src.review_dashboard import reset
         reset();return
+    if st.session_state.get('report_page')==0:
+        st.session_state.portal_feature_saved={'group':'Business function','pages':'All pages'}
+        st.session_state.feature_metric='Page views';st.session_state.portal_trend_metric='Page views'
+    if st.session_state.get('report_page')==1:st.session_state.journey_activity_metric='Chat-entry sessions'
     shared_slicers().pop(st.query_params.get('preview_session','direct-local-preview'),None)
     st.session_state.saved_controls={};st.session_state.slicer_defaults={}
     for key in list(st.session_state):
@@ -66,10 +70,10 @@ def selection(key,target,axis='y'):
         if axis=='customdata' and isinstance(value,(list,tuple)):value=value[0]
         if value is not None:st.session_state[target]=value
 
-def chart(title,figure,width=440,height=225,key=None,target=None,axis='y'):
+def chart(title,figure,width=440,height=225,key=None,target=None,axis='y',help_id=None):
     with st.container(border=True,key=f'visual_{key or title}'):
         from src.ga_assessment import help_text
-        info=help_text(key or title)
+        info=help_text(help_id or key or title)
         if info:st.markdown('**'+title+'**',help=info)
         else:st.html(f'<div class="visual-title">{html.escape(title)}</div>')
         figure.update_layout(height=height,autosize=True,
@@ -154,7 +158,7 @@ def evidence(data,columns,id_column,title='Case evidence',height=185):
         chosen=data.iloc[rows[0]].to_dict() if rows and rows[0]<len(data) else None
         action.button('Open case details',key=f'open_case_{chosen[id_column] if chosen else "none"}',disabled=chosen is None,width='stretch',on_click=open_detail,args=('case',chosen))
 
-def matrix(title,data,target=None,index=None,height=155,cell_targets=None,compact=False,row_targets=None,row_labels=None,top_margin=32):
+def matrix(title,data,target=None,index=None,height=155,cell_targets=None,compact=False,row_targets=None,row_labels=None,top_margin=32,column_labels=None):
     st.session_state.setdefault('report_matrices',{})[title]=data.copy()
     interactive=bool(target or cell_targets or row_targets)
     if interactive:
@@ -186,7 +190,7 @@ def matrix(title,data,target=None,index=None,height=155,cell_targets=None,compac
         def row_label(v):
             short={'Recommendation Agent':'Recommendation','Information Agent':'Information','Orchestrator Agent':'Orchestrator'}
             return (row_labels or {}).get(str(v),'<br>'.join(textwrap.wrap(short.get(str(v),str(v)),26)))
-        fig.update_xaxes(tickmode='array',tickvals=list(range(len(columns))),ticktext=[column_alias.get(str(c),label(c,16)) for c in columns],tickangle=0,side='top',range=[-.5,len(columns)-.5],showgrid=False,zeroline=False,title=None)
+        fig.update_xaxes(tickmode='array',tickvals=list(range(len(columns))),ticktext=[(column_labels or {}).get(str(c),column_alias.get(str(c),label(c,16))) for c in columns],tickangle=0,side='top',range=[-.5,len(columns)-.5],showgrid=False,zeroline=False,title=None)
         fig.update_yaxes(tickmode='array',tickvals=list(range(len(rows))),ticktext=[row_label(v) for v in labels],range=[len(rows)-.5,-.5],showgrid=False,zeroline=False,title=None)
         widget=f'cell_{title}_{st.session_state.report_page}_{st.session_state.get("report_epoch",0)}'
         def changed():
@@ -233,72 +237,15 @@ def filtered(tables,dates):
     return events,conversations,daily
 
 def portal(tables,dates,grain):
-    events,_,_=filtered(tables,dates)
-    # Event-coordinate filters are restricted to the common GA event fact.
-    pillar=st.session_state.get('m_pillar','All')
-    if pillar!='All':events=events.loc[events.content_pillar.eq(pillar)]
-    summary=x.portal_summary(events)
-    metrics([(n,f'{summary[k]:,.0f}' if k!='average_engagement_seconds' else f'{summary[k]:.1f}s',h) for n,k,h in [
-        ('Unique portal users','unique_users','Distinct GA users in the date selection.'),('First-time users','first_time_users','Existing first-login flag.'),
-        ('Returning users','returning_users','Existing returning-user definition.'),('Page views','page_views','Recorded page_view events.'),
-        ('Engagement / session','average_engagement_seconds','Existing engagement-seconds/session denominator.')]],references={2:('returning',(summary['returning_users'],summary['unique_users'])),4:('engagement',summary['average_engagement_seconds'])})
-    a,c=st.columns([5,7])
-    trend=x.aggregate_portal_usage(events,grain)
-    with a:
-        fig=go.Figure()
-        for field,name,color in [('unique_users','Unique users',COLOURS[0]),('page_views','Page views',COLOURS[1])]:
-            fig.add_scatter(x=trend.period,y=trend[field],mode='lines+markers',name=name,line_color=color)
-        chart(f'{grain} usage trend',add_reach_reference(fig,grain),width=435,height=225,key='portaltrend')
-    with c:
-        heat=x.portal_activity_heatmap(events)
-        heat.columns=heat.columns.astype(str)
-        matrix('Page views by weekday / hour (SGT)',heat,height=225,cell_targets=('m_day','m_hour'),compact=True)
-    audience,a,b=st.columns([2,5,5])
-    with audience:
-        mix=x.portal_user_mix(events)
-        fig=go.Figure()
-        for _,row in mix.iterrows():fig.add_bar(x=[row['share']],y=['Users'],name=row.user_type,orientation='h',text=f'{row.user_count:.0f}')
-        fig.update_layout(barmode='stack');fig.update_xaxes(tickformat='.0%',range=[0,1])
-        chart('New / returning',fig,width=195,height=165,key='audience')
-    action_labels={'child_card_select':'Select child profile','resource_card_click':'Open resource card','view_health_plan':'View Health Plan','view_personalised_recommendations':'View recommendations','complete_lq':'Complete lifestyle questionnaire'}
-    with a:
-        actions=events.loc[events.event_name.isin(action_labels)].copy();actions['Action']=actions.event_name.map(action_labels)
-        chart('Recorded portal actions',bars(counts(actions,'Action'),'Action','Count'),width=790,height=165,key='actions',target='m_action')
-    with b:
-        resources=events.loc[events.event_name.eq('resource_card_click')].copy()
-        chart('Resource clicks by pillar',bars(counts(resources,'content_pillar'),'content_pillar','Count'),width=540,height=165,key='pillars',target='m_pillar')
-    selected=st.session_state.get('m_action','All')
-    evidence_events=events if selected=='All' else events.loc[events.event_name.map(action_labels).eq(selected)]
-    if st.session_state.get('m_hour') is not None:
-        sg=pd.to_datetime(evidence_events.event_timestamp,utc=True).dt.tz_convert('Asia/Singapore')
-        evidence_events=evidence_events.loc[sg.dt.hour.eq(int(st.session_state.m_hour))&sg.dt.day_name().eq(st.session_state.m_day)]
-    st.session_state.portal_evidence=evidence_events
+    import sys
+    from src.master_portal import render
+    render(sys.modules[__name__],tables,dates,grain)
+
 
 def usage(tables,dates,grain,legacy):
-    events,q,daily=filtered(tables,dates)
-    routes=x.entry_point_performance(events);selected=st.session_state.get('m_route','All')
-    values=legacy._engagement_values(daily,tables['engagement_daily'],tables['engagement_kpis'])
-    if selected!='All':
-        route=routes.loc[routes.entry_point.eq(selected)]
-        values['entries']=route.entry_sessions.sum();values['active']=route.active_chat_sessions.sum()
-    metrics([('Entered sessions',number(values['entries']),'Entered sessions; selected route when present.'),('Started sessions',number(values['active']),'Entered sessions with a message, same route scope.'),('Session conversion',fraction(values['active'],values['entries']),'Started / entered SESSIONS. Not user-based SU-01.'),('Messages sent',number(values['messages']),'Daily export; all routes.'),('Messages / conversation',number(values['depth'],2),'Daily export, all routes.')],references={2:('conversion',values['active']/values['entries'] if values['entries'] else None),4:('messages_depth',values['depth'])})
-    a,b,c=st.columns([3,4.5,4.5])
-    with a:
-        funnel=x.engagement_funnel(events);funnel['stage']=funnel.stage.replace({'PP users':'Portal visitors','Opened Sprout':'Opened iSprout AI'})
-        chart('Portal to iSprout AI (unique visitors)',go.Figure(go.Funnel(y=funnel.stage,x=funnel.users,textinfo='value+percent initial',marker_color=COLOURS)),height=185,key='funnel')
-    with b:
-        fig=go.Figure()
-        for field,name,color in [('entry_sessions','Entered',COLOURS[1]),('active_chat_sessions','Started',COLOURS[0])]:fig.add_bar(y=routes.entry_point.map(legacy._human_label),x=routes[field],orientation='h',name=name,customdata=routes[['entry_point']],marker_color=color)
-        fig.update_layout(barmode='group');chart('Chat starts by entry route (sessions)',fig,height=185,key='routes',target='m_route',axis='customdata')
-    with c:activity(daily,grain,500,185)
-    a,b=st.columns([4,8])
-    with a:
-        inputs=x.question_input_types(events);chart('Typed questions vs suggested replies',px.bar(inputs,x='input_type',y='message_count',text='message_count',color_discrete_sequence=COLOURS,labels={'message_count':'Messages','input_type':'Input type'}),height=180,key='input')
-    with b:
-        intensity=x.conversation_intensity(q);chart('Questions per conversation (separate logs)',px.bar(intensity,x='intensity',y='conversations',text='conversations',color_discrete_sequence=COLOURS,labels={'conversations':'Sessions','intensity':'Conversation length'}),height=180,key='intensity')
-    sessions=q.conversation_id.nunique() if 'conversation_id' in q else q.session_id.nunique();users=q.user_id_anonymised.nunique()
-    st.caption(f'Log: {users} users · {sessions} sessions · {len(q)} messages ({number(len(q)/users,2) if users else "—"}/user; {number(len(q)/sessions,2) if sessions else "—"}/session). Funnel: distinct users. Conversion: eligible route sessions. Input: GA messages; no GA↔log join. External single-message share: {REFERENCES["messages_depth"].details["single_message_share"]:.1%} (context; definitions not aligned).')
-    st.session_state.journey_summary=pd.DataFrame([{'Measure':'Session conversion','Value':fraction(values['active'],values['entries']),'Population':selected},{'Measure':'Daily messages','Value':values['messages'],'Population':'All routes'},{'Measure':'Conversation-log messages','Value':len(q),'Population':'Separate log'}])
+    import sys
+    from src.master_journey import render
+    render(sys.modules[__name__],tables,dates,grain,legacy)
 
 
 def activity(daily,grain,width,height):
@@ -337,13 +284,17 @@ def needs(tables,dates,grain):
 
 
 def feedback(tables,dates):
-    events,_,_=filtered(tables,dates);types=events.feedback_type.fillna('').str.lower();types=types[types.isin(['positive','negative','general'])]
+    events,_,_=filtered(tables,dates);events=events.loc[events.event_name.eq('feedback_submit')];types=events.feedback_type.fillna('Unclassified').str.lower();types=types.where(types.isin(['positive','negative','general']),'Unclassified')
     total=len(types);negative=int(types.eq('negative').sum())
-    metrics([('Feedback submissions',total,'GA submission population.'),('Positive',int(types.eq('positive').sum()),'GA ratings.'),('Negative',negative,'GA ratings.'),('General',int(types.eq('general').sum()),'GA ratings.'),('Negative share',fraction(negative,total),'Negative / all GA submissions, including general feedback.')],references={4:('negative',negative/total if total else None)})
+    metrics([('Feedback submissions',total,'GA submission population.'),('Positive',int(types.eq('positive').sum()),'GA ratings.'),('Negative',negative,'GA ratings.'),('General',int(types.eq('general').sum()),'GA ratings.'),('Negative submission share',fraction(negative,total),'Negative / all GA submissions, including general feedback.')])
     positive=int(types.eq('positive').sum())
     st.session_state.feedback_binary_context={'positive':positive,'negative':negative,'total':total}
 
     cases,bridge=main_feedback(tables,dates);reason=st.session_state.get('m_reason','All')
+    feedback_topic=st.session_state.get('m_feedback_topic','All')
+    if feedback_topic!='All':
+        cases=cases.loc[cases.question_category.eq(feedback_topic)]
+        bridge=bridge.loc[bridge.feedback_id.isin(cases.feedback_id)]
     eligible=cases if reason=='All' else cases.loc[cases.feedback_id.isin(bridge.loc[bridge.feedback_reason.eq(reason),'feedback_id'])]
     a,b,c=st.columns([3,5,4])
     with a:
@@ -357,8 +308,8 @@ def feedback(tables,dates):
         linked=bridge.merge(cases[['feedback_id','question_category']],on='feedback_id',validate='many_to_one')
         if reason!='All':linked=linked.loc[linked.feedback_reason.eq(reason)]
         table=linked.pivot_table(index='question_category',columns='feedback_reason',values='feedback_id',aggfunc='nunique',fill_value=0)
-        matrix('Topic × feedback reason',table,height=185)
-    st.caption(f'Backend: {cases.feedback_id.nunique()} negative cases; reasons overlap. GA totals are independent. Review/action status: pending source field. Reason: {reason}. Binary negative rating rate (excludes general): {fraction(negative,positive+negative)}.')
+        matrix('Topic × feedback reason',table,height=210,compact=True,target='m_feedback_topic',top_margin=45,column_labels={'Hard to understand':'Understand.','Missing details':'Missing<br>details','Not relevant':'Relevance','Slow or not working':'Speed /<br>function','Something else':'Other','Wrong information':'Incorrect<br>info.'})
+    st.caption(f'Backend: {cases.feedback_id.nunique()} negative cases; reasons overlap. GA totals are independent. Review/action status: pending source field. Reason: {reason}. Topic: {feedback_topic}. Binary negative rating rate (excludes general): {fraction(negative,positive+negative)}.')
     data=eligible.rename(columns={'feedback_id':'Case ID','user_query':'Parent Question','ai_response':'AI Response','question_category':'Topic'})
     evidence(data,['Case ID','Parent Question','AI Response','Feedback reasons','Topic'],'Case ID',height=190)
 
@@ -472,6 +423,10 @@ def beta_page(index):
 
 def detail_page(detail):
     kind,payload=detail
+    if kind in ('feature_details','portal_actions'):
+        import sys
+        from src.master_portal import feature_details,action_details
+        (feature_details if kind=='feature_details' else action_details)(sys.modules[__name__],payload);return
     if kind=='review_detail':
         import sys
         from src.review_dashboard import detail
@@ -491,7 +446,7 @@ def detail_page(detail):
     elif kind=='dictionary':
         metadata=json.loads((APP/'src/metric_dictionary.json').read_text())
         data=pd.DataFrame(metadata['metrics'])
-        binary={'Metric ID':'FQ-BINARY-NEGATIVE','Metric':'Binary negative rating rate','Page':'Feedback & Quality','Section':'Rating definitions','Definition':'Negative ratings / (Positive ratings + Negative ratings). General feedback excluded.','Calculation':'Negative / (Positive + Negative)','Numerator':'Negative ratings','Denominator':'Positive + Negative ratings','Status':'Definition only; separate from Negative share','Validation notes':'Default mock: 6/(22+6)=21.4%; Negative share remains 6/32=18.8%. External participant-based studies are not equivalent.'}
+        binary={'Metric ID':'FQ-BINARY-NEGATIVE','Metric':'Binary negative rating rate','Page':'Parent Feedback','Section':'Rating definitions','Definition':'Negative ratings / (Positive ratings + Negative ratings). General feedback excluded.','Calculation':'Negative / (Positive + Negative)','Numerator':'Negative ratings','Denominator':'Positive + Negative ratings','Status':'Definition only; separate from Negative share','Validation notes':'Default mock: 6/(22+6)=21.4%; Negative share remains 6/32=18.8%. External participant-based studies are not equivalent.'}
         data=pd.concat([data,pd.DataFrame([binary])],ignore_index=True)
         st.caption('Synthetic preview coverage is not production verification. All A/B/C/D entries are retained; blanks mean unconfirmed.')
         mode=st.selectbox('Reference analysis',['Metric Dictionary','Benchmark References','Recurring-question ranking / all phrases','Feature interest (exploratory)','Conversation quality signals','Portal hourly trend','Beta age × topic','Operational calculation assumptions','Full analytical tables','Journey population summary','Outcome and review definitions'])
@@ -594,7 +549,7 @@ def render_application(legacy):
     page=st.session_state.report_page
     if not embedded:
         with st.sidebar:
-            st.markdown('### PARENT PORTAL\n& iSPROUT AI')
+            st.markdown('### PARENT PORTAL\n& iSprout AI')
             for group,indices in [('MAIN DASHBOARD',[0,1,2,3,7,4])]:
                 st.caption(group)
                 for i in indices:st.button(PAGES[i],key=f'report_nav_{i}',width='stretch',type='primary' if i==page else 'secondary',on_click=goto,args=(i,))
@@ -668,10 +623,13 @@ def render_application(legacy):
                 if page==7:
                     c.button('Content checks · separate logs',width='stretch',on_click=open_view,args=(sys.modules[__name__],'logchecks',tables['cleaned_conversations']))
             else:
-                b.button('Metric Dictionary',width='stretch',on_click=open_detail,args=('dictionary',None))
+                import sys
+                from src.review_dashboard import open_view
+                b.button('Metric Dictionary',width='stretch',on_click=open_view,args=(sys.modules[__name__],'catalog'))
                 from src.review_dashboard import open_view
                 import sys
-                c.button('GA assessment',width='stretch',on_click=open_view,args=(sys.modules[__name__],'ga'))
-            if page==0:d.button('Portal event evidence',width='stretch',on_click=lambda:open_detail('events',st.session_state.portal_evidence))
+                c.button('GA assessment',key='ga_assessment_link',width='stretch',on_click=open_view,args=(sys.modules[__name__],'ga'))
+            if page==0:
+                d.button('Portal details',width='stretch',on_click=lambda:open_detail('feature_details',st.session_state.portal_feature_context))
     for key in ('m_dates','m_grain','b_age','b_round'):
         if key in st.session_state:store[key]=st.session_state[key]
