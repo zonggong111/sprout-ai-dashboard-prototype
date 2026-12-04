@@ -87,7 +87,7 @@ with sync_playwright() as p:
   while time.time()<end:
    try:root(page);break
    except AssertionError:page.wait_for_timeout(250)
-  for index in range(8):
+  for index in range(7):
    f=navigate(page,index);expect(f.get_by_test_id('stMetricValue')).to_have_text(EXPECTED[index]);layout(page,f,f'{width}x{height}_page{index}')
   r=root(page);r.get_by_test_id('stSidebar').hover(position={'x':200,'y':30});r.get_by_test_id('stSidebarCollapseButton').locator('button').click()
   expect(r.get_by_test_id('stSidebar')).to_have_attribute('aria-expanded','false');expect(r.get_by_test_id('stExpandSidebarButton')).to_be_visible()
@@ -143,25 +143,7 @@ with sync_playwright() as p:
  assert latency['names']==['Average','P50','P95'] and latency['line']==2 and latency['range'][0]<=2<=latency['range'][1]
  assert max(latency['p95'])<2,latency
  passed('Date and Month filters update all SLO differences; P95 reference remains visible above low-latency samples');clear(page,f,4)
- f=navigate(page,7);plot=f.locator('[class*="st-key-matrix_Agent"] .js-plotly-plot');expect(plot).to_be_visible()
- q,e=beta_sources();facts=case_facts(q,e);expected=dimension_matrix(facts,e).set_index('Agent');observed=plot.evaluate('e=>({labels:e.data[2].text,keys:e.data[2].customdata,z:e.data[0].z})')
- assert observed['labels'][:3]==['<b>TBC</b>']*3 and observed['z'][0]==[None]*3
- for n,(agent,dimension) in enumerate(observed['keys'][3:],start=3):
-  raw=expected.loc[agent,dimension];assert str(raw).split('%')[0]+'%' in observed['labels'][n] if '%' in raw else observed['labels'][n]=='N/A'
-  fraction=raw.rsplit(' ',1)[-1].split('/')
-  expected_rate=int(fraction[0])/int(fraction[1]) if len(fraction)==2 and int(fraction[1]) else None
-  assert observed['z'][n//3][n%3]==expected_rate
- passed('Pending orange reference row preserves intensity and every original agent n/N')
- index=next(i for i,v in enumerate(observed['keys']) if v==['Information Agent','Accuracy']);plot.locator('.scatterlayer .points .point').nth(index).click(force=True);expect(f.get_by_role('combobox',name='Agent',exact=True)).to_have_value('Information Agent');expect(f.get_by_test_id('stMetricValue').first).to_have_text('9 / 9')
- # Reference row is presentation only and must not become an agent filter.
- page.wait_for_timeout(1000);plot.locator('.scatterlayer .points .point').first.click(force=True);page.wait_for_timeout(700);expect(f.get_by_role('combobox',name='Agent',exact=True)).to_have_value('Information Agent')
- evidence.clear();f.get_by_role('button',name='View Cases',exact=True).click();expect(f.get_by_role('button',name='Open case details',exact=True)).to_be_visible();end=time.time()+20
- while time.time()<end:
-  if evidence and set(evidence[-1]['Case ID'])==set(q.loc[q.agentAttribution.eq('Information Agent'),'questionId']):break
-  page.wait_for_timeout(100)
- else:raise AssertionError('Agent did not filter evidence')
- f.get_by_role('button',name='Back to report',exact=True).click();expect(f.get_by_role('button',name='View Cases',exact=True)).to_be_visible();clear(page,f,7);choose(f,'Question ID','BQ-009');expect(f.get_by_test_id('stMetricValue').first).to_have_text('0 / 1');page.wait_for_timeout(1000)
- observed=plot.evaluate('e=>({labels:e.data[2].text,z:e.data[0].z,missing:e.data[1].z})');assert observed['labels'][3]=='N/A' and observed['z'][1][0] is None and observed['missing'][1][0]==1;layout(page,f,'1366x768_missing_evaluation');passed('Agent click filters real evidence; reference row inert; missing Accuracy is grey N/A');clear(page,f,7)
+ # The six-panel operational page is validated by verify_answerability_time_browser.py.
  for index,key,expected_first in [(2,'topics','101'),(3,'reasons','32'),(5,'beta_outcomes','18'),(6,'agentrates','21')]:
   f=navigate(page,index)
   if index==2:bar(page,f,'topics',index=0);expect(f.get_by_test_id('stMetricValue').first).not_to_have_text('101')

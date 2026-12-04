@@ -52,4 +52,9 @@ body:has(.st-key-report_host) header .stToolbarActions{display:none!important}
 .benchmark-reference{font-size:13px;line-height:1.2;white-space:normal;overflow-wrap:normal}
 .benchmark-value{color:#E58A18;font-size:13px;font-weight:700;line-height:1.2}
 .benchmark-difference,.benchmark-secondary{font-size:13px;font-weight:600;line-height:1.2;color:#46525c}
+/* Analytical notes on the six-panel page use the report's normal 12px caption size. */
+.st-key-report_canvas [class*="st-key-visual_aq_"] [data-testid="stCaptionContainer"] p{font-size:12px;line-height:1.2}
+/* Reserve both wrapped caption lines; native markdown wrappers subtract paragraph spacing. */
+.st-key-report_canvas [class*="st-key-visual_aq_"] [data-testid="stMarkdown"]:has([data-testid="stCaptionContainer"]){min-height:30px!important}
+.st-key-report_canvas [class*="st-key-visual_aq_"] div:has(>[data-testid="stCaptionContainer"]){min-height:30px!important}
 </style>

@@ -45,6 +45,9 @@ def shared_slicers():
     return {}
 
 def clear():
+    if st.session_state.get('report_page')==7:
+        from src.answerability_overview import reset
+        reset();return
     shared_slicers().pop(st.query_params.get('preview_session','direct-local-preview'),None)
     st.session_state.saved_controls={};st.session_state.slicer_defaults={}
     for key in list(st.session_state):
@@ -477,6 +480,10 @@ def beta_page(index):
 
 def detail_page(detail):
     kind,payload=detail
+    if kind=='answerability_detail':
+        import sys
+        from src.answerability_overview import render_detail
+        render_detail(sys.modules[__name__],payload);return
     a,b=st.columns([6,1],vertical_alignment='center');a.subheader('Metric Dictionary / Source Validation' if kind=='dictionary' else 'Case Evidence Drillthrough')
     b.button('Back to report',width='stretch',on_click=close_detail)
     if kind=='events':
@@ -655,7 +662,12 @@ def render_application(legacy):
         with st.container(key='report_footer'):
             a,b,c,d=st.columns([5,2,2,2] if page==0 else [5,2,2,.01])
             a.caption('Single-click charts/cells to filter. Full matrices and definitions: Metric Dictionary. Synthetic samples only.')
-            b.button('Metric Dictionary',width='stretch',on_click=open_detail,args=('dictionary',None))
+            if page==7:
+                from src.answerability_overview import open_dictionary
+                import sys
+                b.button('Metric Dictionary',width='stretch',on_click=open_dictionary,args=(sys.modules[__name__],))
+            else:
+                b.button('Metric Dictionary',width='stretch',on_click=open_detail,args=('dictionary',None))
             if c.button('Clear all selections',width='stretch',on_click=clear):pass
             if page==0:d.button('Portal event evidence',width='stretch',on_click=lambda:open_detail('events',st.session_state.portal_evidence))
     for key in ('m_dates','m_grain','b_age','b_round'):
