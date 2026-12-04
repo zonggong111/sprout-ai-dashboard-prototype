@@ -6,6 +6,10 @@ Six-section Streamlit prototype for Parent Portal and iSprout AI analytics. The 
 
 The visible **MOCK DATA — FOR DESIGN REVIEW** notice must remain in place. Do not add real parent data, credentials, source workbooks or internal source documents to this deployment repository.
 
+## Current priority
+
+Beta analysis and Beta-related development take priority through December, ahead of the expected early-January GA setup. Online views default to synthetic Beta examples. Private workbook analysis remains local and is not deployed. See [December Beta refinement](BETA_DECEMBER_REFINEMENT.md) for supported fields, rubric applicability, counting rules and remaining requirements.
+
 ## Report pages
 
 Main Dashboard: Portal Reach & Engagement; iSprout AI Usage & Journey; Parent Needs; Feedback & Quality; Can iSprout AI Answer Parents' Questions?; Operations & AI Quality.

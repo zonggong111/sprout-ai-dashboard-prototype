@@ -312,40 +312,28 @@ def needs(tables,dates,grain):
     scoped=q if topic=='All' else q.loc[q.primary_topic.eq(topic)]
     repeated=tables['repeated_question_clusters'].copy()
     if topic!='All':repeated=repeated.loc[repeated.primary_topic.eq(topic)]
-    metrics([('Questions in topic/date scope',len(scoped),'Demand cohort; content-check/cluster selection filters evidence, not this demand total.'),('Recurring clusters · all dates',len(repeated),'Cluster export has no date; topic compatible only.'),('Similar variants · all dates',int(repeated.number_of_similar_questions.sum()),'Original exported variant counts; not selected-date question counts.')])
-    a,b,c=st.columns([3.5,5,3.5])
-    with a:chart('Topic demand (top 8)',bars(counts(q,'primary_topic').nlargest(8,'Count'),'primary_topic','Count'),height=215,key='topics',target='m_topic')
+    metrics([('Questions in selected dates',len(scoped),'Unique source question records in selected date and topic scope.'),('Recurring Question Groups · all dates',len(repeated),'Undated source-group export: topic filters apply, reporting dates cannot be verified.'),('Questions with Similar Meaning · all dates',int(repeated.number_of_similar_questions.sum()),'Original exported similar-question group counts across all historical dates. Groups may overlap; this is not a distinct question-ID total or selected-period volume.')])
+    a,b=st.columns([5,7])
+    with a:chart('Most Common Topics · selected dates',bars(counts(q,'primary_topic').nlargest(8,'Count'),'primary_topic','Count'),height=195,key='topics',target='m_topic')
     with b:
         top=repeated.nlargest(5,'number_of_similar_questions')
         fig=bars(top,'representative_question','number_of_similar_questions');fig.update_traces(customdata=top.sort_values('number_of_similar_questions')[['representative_question']])
-        chart('Recurring questions (top 5, all dates)',fig,height=215,key='clusters',target='m_cluster',axis='customdata')
-    checks={'Fallback signal':scoped.fallback_flag.eq(True),'Unsuccessful signal':scoped.success_flag.eq(False),'Classification review':scoped.manual_review_flag.eq(True)}
-    with c:
-        check=pd.DataFrame([{'Signal':name,'Cases':int(mask.sum())} for name,mask in checks.items()])
-        chart('Questions that may need a content check',bars(check,'Signal','Cases',COLOURS[2]),height=215,key='checks',target='m_check')
-        st.session_state.setdefault('report_matrices',{})['Potential content-check signals']=check
-        candidate=scoped.assign(Candidate=checks['Fallback signal']|checks['Unsuccessful signal']|checks['Classification review'])
-        st.session_state.report_matrices['Content-check candidates by topic']=candidate.groupby('primary_topic').agg(Questions=('query_id','nunique'),Candidates=('Candidate','sum')).reset_index()
-    a,b,c=st.columns([3.5,3.5,5])
+        chart('Recurring Questions · top 5, all historical dates',fig,height=195,key='clusters',target='m_cluster',axis='customdata')
+    a,b=st.columns([4,8])
     with a:
         selected=[topic] if topic!='All' else q.primary_topic.value_counts().head(3).index.tolist()
         trend=x.aggregate_topic_trend(q,selected,grain)
         fig=px.line(trend,x='period',y='query_count',color='primary_topic',markers=True,color_discrete_sequence=COLOURS)
-        chart(f'Topic trend by {grain.lower()}',fig,height=230,key='topictrend')
+        chart(f'Topic trend by {grain.lower()} · selected dates',fig,height=225,key='topictrend')
     with b:
-        theme=repeated[['representative_question','number_of_similar_questions','primary_topic']].sort_values('number_of_similar_questions',ascending=False).rename(columns={'representative_question':'Specific theme','number_of_similar_questions':'Variants','primary_topic':'Topic'})
-        matrix('Specific themes · all dates',theme,height=230,index='Specific theme')
-    with c:
         data=scoped.copy();cluster=st.session_state.get('m_cluster','All')
         if cluster!='All':
             found=repeated.loc[repeated.representative_question.eq(cluster)]
             ids={item.strip() for value in found.get('query_ids',pd.Series(dtype=str)).astype(str) for item in value.split('|')}
             data=data.loc[data.query_id.isin(ids)]
-        category=st.session_state.get('m_check','All')
-        if category in checks:data=data.loc[checks[category].reindex(data.index,fill_value=False)]
         data=data.rename(columns={'query_id':'Case ID','user_query':'Parent Question','ai_response':'AI Response','primary_topic':'Topic'})
-        evidence(data,['Case ID','Parent Question','AI Response','Topic'],'Case ID','Original questions / responses',height=230)
-    st.caption(f'Case signal: {st.session_state.get("m_check","All")}. Classification review concerns topic labelling, not confirmed content failure. Clusters/themes: all dates; cases/trend: selected dates. Full text: case drillthrough.')
+        evidence(data,['Case ID','Parent Question','AI Response','Topic'],'Case ID','Actual Questions and Responses · selected dates',height=220)
+    st.caption('Topics, trends and question records follow selected dates. Recurring groups have no source date and cover all historical records; group selection shows linked records within your chosen dates. Content checks are under Answerability.')
 
 
 def feedback(tables,dates):
@@ -676,14 +664,9 @@ def render_application(legacy):
             if page in (4,7):
                 import sys
                 from src.review_dashboard import open_view
-                b.button('Targets & definitions',width='stretch',on_click=open_view,args=(sys.modules[__name__],'definitions'))
+                b.button('Filters & definitions',width='stretch',on_click=open_view,args=(sys.modules[__name__],'definitions'))
                 if page==7:
-                    from src.review_model import data as review_data
-                    from src.answerability_model import select_data
-                    units,evals=review_data()
-                    if len(st.session_state.get('rv_dates',()))==2:
-                        signals,_=select_data(units,evals,st.session_state.rv_dates,st.session_state.get('rv_version','mock-v1'),st.session_state.get('rv_phase','All'),st.session_state.get('rv_agent','All'))
-                        c.button('Safety & gap signals',width='stretch',on_click=open_view,args=(sys.modules[__name__],'signals',signals))
+                    c.button('Content checks · separate logs',width='stretch',on_click=open_view,args=(sys.modules[__name__],'logchecks',tables['cleaned_conversations']))
             else:
                 b.button('Metric Dictionary',width='stretch',on_click=open_detail,args=('dictionary',None))
                 from src.review_dashboard import open_view

@@ -38,3 +38,36 @@ def test_latest_assessments_and_no_cross_source_counting():
  assert set(ga.table().Status).issubset({'Directly supported','Requires additional calculation','Requires additional data or tracking','Pending validation'})
  assert 'duration' in ga.help_text('Engagement / session')
  assert 'not duration' in ga.help_text('actions')
+
+def test_safety_includes_answered_triggers_and_gap_candidates_are_explicit():
+ u,_=r.data();beta=u.loc[u.criteria_version.eq('judge-v2')]
+ safety=r.signal_scope(beta,'Safety rules')
+ assert safety['Safety rule triggered'].eq('Yes').all()
+ assert safety['Reporting outcome'].eq('Answered').any()
+ candidates=r.signal_scope(beta,'Potential information gaps')
+ assert candidates['Potential gap candidate'].all()
+ unknown=u.loc[u.criteria_version.eq('mock-v1')]
+ assert unknown['Potential gap candidate'].isna().all()
+ assert r.signal_scope(unknown,'Potential information gaps').empty
+ assert r.signal_counts(unknown,'Potential information gaps').Cases.isna().all()
+ assert 'Unable to answer' in r.OUTCOMES
+ # A primary fallback count is not the overlapping fallback-signal count.
+ assert len(beta.loc[beta['Fallback signal'].eq('Yes')])>=r.outcome_counts(beta).loc['Fallback response','Questions']
+
+def test_period_comparison_and_failure_rates_use_valid_denominators():
+ u,e=r.data();_,a=m.select_data(u,e,m.default_bounds(u),'mock-v1');valid=a.loc[a.source.eq('LLM Judge')&a.result.isin(['Pass','Fail'])];failed=valid.loc[valid.result.eq('Fail')]
+ target=r.period_targets(valid,{'Accuracy':.75,'Quality':.8,'Safety':1.})
+ for row in target.itertuples(index=False):
+  eligible=valid.loc[valid.criterion.eq(row[0])];assert row[1]==f'{eligible.result.eq("Pass").sum()}/{len(eligible)}'
+ dims=r.failure_dimensions(valid,failed)
+ assert dims['Failed checks'].sum()==len(failed) and dims['Valid checks'].sum()==len(valid)
+ empty=r.period_targets(valid.iloc[:0]);assert empty['Pass rate'].eq('N/A').all() and empty['Difference (pp)'].eq('N/A').all()
+ assert len(failed)>failed.unit_id.nunique()
+
+
+def test_single_month_axis_has_a_month_label_not_subsecond_ticks():
+ u,e=r.data();beta=u.loc[u.criteria_version.eq('judge-v2')];bounds=m.default_bounds(beta);_,a=m.select_data(u,e,bounds,'judge-v2');a=a.loc[a.source.eq('LLM Judge')]
+ chart=r.trend(a,'Month',bounds)
+ assert list(chart.layout.xaxis.ticktext)==['Oct 2026']
+ assert pd.Timestamp(chart.layout.xaxis.range[1])-pd.Timestamp(chart.layout.xaxis.range[0])>=pd.Timedelta(days=1)
+ assert len(chart.data[0].x)==1

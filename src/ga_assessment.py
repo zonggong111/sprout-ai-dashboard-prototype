@@ -67,3 +67,10 @@ for label in ['Feedback submissions','Positive','Negative','General','Negative s
  CATALOG[label]=entry('What feedback do parents submit?',label,'Confirmed feedback event, submission ID, feedback_type',
   'Negative / all submissions including general' if label=='Negative share' else 'Count selected submission events with the specified feedback type; all types for total',
   '%' if label=='Negative share' else 'submissions',T,'Date-context feedback mix; distinct from case-level reasons','Prototype feedback_type is not verified production coding. Binary negative rating uses a different denominator: positive + negative only. No join to backend feedback cases.')
+
+BUSINESS_VISUALS.update({
+ 'Answer outcomes by topic':('Which needs are answered or left unresolved?','Unique selected question/response IDs by topic and one primary outcome. All questions, including Other, form the population.','Synthetic Beta examples only. Unable is not automatically a knowledge gap. No join to Main logs.'),
+ 'Topics That Trigger Safety Rules':('Which topics trigger safety rules?','Recorded Yes trigger flags / questions with a recorded Yes or No flag, by topic. Includes answered cases, not only refusals.','Explicit synthetic source flags; missing is N/A. A trigger is not automatically an appropriate refusal or a safety failure.'),
+ 'Topics iSprout AI May Lack Information On':('Which topics need information-gap investigation?','Only explicit potential-gap candidate flags; candidate count / recorded candidate flags. Unknown flags remain N/A.','Candidates are not confirmed gaps; neither an unanswered outcome nor a fallback is sufficient. Source classifier needs validation.'),
+ 'log_checks':('Which log questions need a content check?','Independent fallback, unsuccessful and topic-coding flags; overlap allowed. Counts use the log-specific date range.','Separate conversation-log population. A topic coding flag is not a confirmed knowledge gap; no Beta/log join.')
+})
