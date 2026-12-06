@@ -51,7 +51,6 @@ def clear():
     if st.session_state.get('report_page')==0:
         st.session_state.portal_feature_saved={'group':'Business function','pages':'All pages'}
         st.session_state.feature_metric='Page views';st.session_state.portal_trend_metric='Page views'
-    if st.session_state.get('report_page')==1:st.session_state.journey_activity_metric='Chat-entry sessions'
     shared_slicers().pop(st.query_params.get('preview_session','direct-local-preview'),None)
     st.session_state.saved_controls={};st.session_state.slicer_defaults={}
     for key in list(st.session_state):
@@ -70,7 +69,7 @@ def selection(key,target,axis='y'):
         if axis=='customdata' and isinstance(value,(list,tuple)):value=value[0]
         if value is not None:st.session_state[target]=value
 
-def chart(title,figure,width=440,height=225,key=None,target=None,axis='y',help_id=None,container=True):
+def chart(title,figure,width=440,height=225,key=None,target=None,axis='y',help_id=None,container=True,x_unit=None,plot_margin=None):
     def render_chart():
         from src.ga_assessment import help_text
         from src.presentation_help import title as info_title
@@ -79,11 +78,12 @@ def chart(title,figure,width=440,height=225,key=None,target=None,axis='y',help_i
             dragmode=False,
             font=dict(family='Arial, Helvetica, sans-serif',size=13,color='#253746'),
             paper_bgcolor='white',plot_bgcolor='white',
-            margin=dict(l=8,r=35,t=18,b=32),
+            margin=plot_margin or dict(l=8,r=35,t=18,b=32),
             legend=dict(orientation='h',x=0,y=1.02,yanchor='bottom',font_size=12,itemclick=False,itemdoubleclick=False),legend_title_text='')
         for trace in figure.data:
             if trace.name in {'llm_judge_flagged':'Judge flags','human_reviewed':'Reviewed','input_tokens':'Input tokens','output_tokens':'Output tokens'}:trace.name={'llm_judge_flagged':'Judge flags','human_reviewed':'Reviewed','input_tokens':'Input tokens','output_tokens':'Output tokens'}[trace.name]
         figure.update_xaxes(title=None,automargin=True,gridcolor='#e9edef',tickfont_size=11)
+        if x_unit:figure.update_xaxes(title_text=x_unit,title_font_size=11)
         figure.update_yaxes(title=None,automargin=True,gridcolor='#e9edef',tickfont_size=11)
         config=dict(displayModeBar=False,responsive=True,scrollZoom=False,doubleClick=False)
         if target:
@@ -603,17 +603,17 @@ def render_application(legacy):
         if page<4:
             bounds=legacy._available_date_bounds(tables)
             st.session_state.report_date_bounds=bounds
-            a,b,c,d=st.columns([3,2,2,2],vertical_alignment='bottom')
+            a,b,d=st.columns([4,2,2],vertical_alignment='bottom')
             defaults=st.session_state.get('saved_controls',st.session_state.slicer_defaults)
             with a:dates=st.date_input('Reporting dates (source UTC)',value=defaults.get('m_dates',bounds),min_value=bounds[0],max_value=bounds[1],key='m_dates',help=__import__('src.presentation_help',fromlist=['control']).control('Dates'))
             dates=tuple(dates) if dates and len(dates)==2 else bounds
-            with b:grain=st.selectbox('Time granularity',['Day','Week','Month'],index=['Day','Week','Month'].index(defaults.get('m_grain','Week')),key='m_grain',help=__import__('src.presentation_help',fromlist=['control']).control('Granularity'))
-            if page==0:
-                with c:selector('Content pillar','content_pillar',tables['cleaned_ga_events'],'m_pillar')
-            elif page==2:
-                with c:selector('Topic','primary_topic',tables['cleaned_conversations'],'m_topic')
-            else:c.caption('Date applies to compatible sources.')
+            if page in (0,1,2):
+                with b:grain=st.selectbox('Time granularity',['Day','Week','Month'],index=['Day','Week','Month'].index(defaults.get('m_grain','Week')),key='m_grain',help=__import__('src.presentation_help',fromlist=['control']).control('Granularity'))
+            else:grain=st.session_state.get('m_grain','Week')
             with d:st.button('Clear filters',on_click=clear,width='stretch',help=__import__('src.presentation_help',fromlist=['control']).control('Clear filters'))
+            if page==2:selector('Topic','primary_topic',tables['cleaned_conversations'],'m_topic')
+            if page==0:
+                with st.expander('More Filters',expanded=False):selector('Content pillar','content_pillar',tables['cleaned_ga_events'],'m_pillar')
             with st.container(key=f'report_page_{page}'):
                 if page==0:portal(tables,dates,grain)
                 elif page==1:usage(tables,dates,grain,legacy)

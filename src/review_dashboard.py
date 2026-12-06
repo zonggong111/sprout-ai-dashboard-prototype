@@ -50,6 +50,7 @@ def filters(ops=False):
   st.session_state.rv_source_context=context
  if 'rv_dates' not in st.session_state:st.session_state.rv_dates=default
  earliest=u.service_date.min().date();latest=max(u.service_date.max(),e.evaluation_date.max()).date()
+ failure=ops and st.session_state.get('rv_ops_view')=='Failure investigation'
  a,b,c,d=st.columns([3,2,2,2],vertical_alignment='bottom')
  date_key=f'rv_date_widget_{st.session_state.get("rv_date_epoch",0)}'
  st.session_state.rv_active_date_key=date_key
@@ -57,21 +58,29 @@ def filters(ops=False):
   if st.session_state.get('rv_active_date_key')==date_key:st.session_state.rv_dates=tuple(st.session_state.get(date_key,default))
  with a:dates=st.date_input('Reporting dates (source UTC)',value=st.session_state.rv_dates,min_value=earliest,max_value=latest,key=date_key,on_change=dates_changed,help=control('Dates'))
  if len(dates)==2:st.session_state.rv_dates=tuple(dates)
- with b:grain=select('Time granularity',['Day','Week','Month'],'rv_grain',index=1 if 'rv_grain' not in st.session_state else 0)
- with c:agent=select('AI Function',['All',*sorted(u.loc[u.criteria_version.eq(version)].agent.unique())],'rv_agent',help=control('Function'))
+ if ops and not failure:
+  with b:grain=select('Time granularity',['Day','Week','Month'],'rv_grain',index=1 if 'rv_grain' not in st.session_state else 0)
+ else:grain=st.session_state.get('rv_grain','Week')
  with d:st.button('Clear filters',on_click=reset,width='stretch',help=control('Clear filters'))
- a,b,c=st.columns([4,5,3])
+ if ops:
+  with c:agent=select('AI Function',['All',*sorted(u.loc[u.criteria_version.eq(version)].agent.unique())],'rv_agent',help=control('Function'))
+ else:agent=st.session_state.get('rv_agent','All')
+ if failure:
+  def layer_changed():st.session_state.rv_reason='All'
+  select('Finding source',['LLM Judge','Human','Lead','Confirmed investigation'],'rv_finding_source',format_func=lambda v:{'LLM Judge':'AI checks (LLM Judge)','Human':'Manual marking','Lead':'Lead calibration','Confirmed investigation':'Confirmed investigation — unavailable'}[v],on_change=layer_changed)
  if len(dates)!=2:st.info('Select both a start date and an end date.');return None
  cohort,ev=m.select_data(u,e,dates,version,phase,agent)
- with a:topic=select('Topic',['All',*sorted(cohort.topic.unique())],'rv_topic')
- with b:
-  if ops:dimension=select('Evaluation measure',['All',*r.criteria_for(agent)],'rv_dimension')
-  else:outcome=select('How the question was handled',['All',*r.OUTCOMES],'rv_outcome')
- with c:
-  if ops and st.session_state.get('rv_ops_view')=='Failure investigation':
-   def layer_changed():st.session_state.rv_reason='All'
-   select('Finding source',['LLM Judge','Human','Lead','Confirmed investigation'],'rv_finding_source',format_func=lambda v:{'LLM Judge':'AI checks (LLM Judge)','Human':'Manual marking','Lead':'Lead calibration','Confirmed investigation':'Confirmed investigation — unavailable'}[v],on_change=layer_changed)
-  else:st.caption('Information and Recommendation: Accuracy and Quality. Guardrail: Safety. Examples only; original records await validation.')
+ if not ops:topic=select('Topic',['All',*sorted(cohort.topic.unique())],'rv_topic')
+ else:topic=st.session_state.get('rv_topic','All')
+ if not ops:
+  with st.expander('More Filters',expanded=False):
+   select('AI Function',['All',*sorted(u.loc[u.criteria_version.eq(version)].agent.unique())],'rv_agent',help=control('Function'))
+   outcome=select('How the question was handled',['All',*r.OUTCOMES],'rv_outcome')
+ if ops:
+  with st.expander('More Filters',expanded=False):
+   if failure:select('Time granularity',['Day','Week','Month'],'rv_grain')
+   topic=select('Topic',['All',*sorted(cohort.topic.unique())],'rv_topic')
+   dimension=select('Evaluation measure',['All',*r.criteria_for(agent)],'rv_dimension')
  if topic!='All':cohort=cohort.loc[cohort.topic.eq(topic)]
  if not ops and outcome!='All':cohort=cohort.loc[cohort['Reporting outcome'].eq(outcome)]
  ev=ev.loc[ev.unit_id.isin(cohort.unit_id)]
@@ -81,7 +90,7 @@ def filters(ops=False):
  remember()
  return cohort,ev,tuple(dates),grain
 
-def title(text,help=None):info_title(text,key='EP-K06' if text.startswith('All Required Checks Completed') else text)
+def title(text,help=None):info_title(text,key=help or ('EP-K06' if text.startswith('All Required Checks Completed') else text))
 
 def case_data(u,e):
  # Full case detail retains independent historical source assessments; no review KPI is inferred.
@@ -118,13 +127,13 @@ def answerability(ui):
  if result is None:return
  u,e,dates,grain=result
  summary=r.outcome_counts(u);known=int(u['Fallback signal'].isin(['Yes','No']).sum());signals=int(u['Fallback signal'].eq('Yes').sum())
- ui.metrics([('Question-response pairs',len(u),'One unique question/response ID per turn. Final reporting unit pending business confirmation.'),('Unique conversations',u.conversation_id.nunique(),'Distinct conversation IDs, not question counts. Session boundary requires business confirmation.'),('Fully answered outcomes',int(summary.loc[r.OUTCOMES[0],'Questions']),'Explicit Answered tag only; Partly answered is separate. Final mixed-response precedence requires business confirmation.'),('Fallback Signals Recorded',f'{signals}/{known}' if known else 'N/A','Explicit fallback flag numerator / questions with a recorded flag. Signals may overlap Answered or other outcomes; absence of a primary fallback outcome does not prove absence of fallback handling.')])
+ ui.metrics([('Question-response pairs',len(u),'One unique question/response ID per turn. Final reporting unit pending business confirmation.'),('Unique conversations',u.conversation_id.nunique(),'Distinct conversation IDs, not question counts. Session boundary requires business confirmation.'),('Fully answered outcomes',int(summary.loc[r.OUTCOMES[0],'Questions']),'Explicit Answered tag only; partial and unknown cases remain unclassified until the business rule is confirmed.'),('Fallback Signals Recorded',f'{signals}/{known}' if known else 'N/A','Explicit fallback flag numerator / questions with a recorded flag. Signals may overlap primary outcomes.')])
  a,b=st.columns([4,7])
  with a:ui.matrix('How questions were handled',summary,target='rv_outcome',height=180,compact=True,row_labels=r.OUTCOME_DISPLAY)
  if view=='Response outcomes':
   with b:
    table=pd.crosstab(u.topic,u['Reporting outcome']).reindex(columns=r.OUTCOMES,fill_value=0)
-   table.columns=['Answered','Partly answered','Safety / scope<br>decline','Possible info<br>gap','Other<br>unanswered','Undetermined']
+   table.columns=['Answered','Possible info<br>gap','Safety / scope<br>decline','Other<br>unanswered','Unclassified']
    short={'Healthy Eating / Nutrition':'Eating / nutrition','Growth & Development':'Growth / development','Wellbeing / Emotional Health':'Emotional health','Parent Portal Navigation':'Portal navigation','Physical Activity':'Physical activity','Health Navigation':'Health navigation','Screen Use':'Screen use'}
    ui.matrix('Answer outcomes by topic',table,target='rv_topic',height=180,compact=True,top_margin=36,row_labels=r.TOPIC_DISPLAY)
   cases_scope=u
@@ -132,18 +141,18 @@ def answerability(ui):
   counts=r.signal_counts(u,view)
   title_text=r.SAFETY_VIEW if view==r.SAFETY_VIEW else r.GAP_VIEW
   with b:
-   display=counts.rename(columns={'Cases':'Trigger cases' if view==r.SAFETY_VIEW else 'Potential candidates','Recorded':'Recorded flags'})
+   display=counts.rename(columns={'Cases':'Questions That Triggered Safety Rules' if view==r.SAFETY_VIEW else 'Potential candidates','Recorded':'Flag status known' if view==r.SAFETY_VIEW else 'Candidate status known'})
    display['Share']=display.Share.map(lambda v:f'{v:.1%}' if pd.notna(v) else 'N/A')
-   for col in ['Trigger cases','Potential candidates']:
+   for col in ['Questions That Triggered Safety Rules','Potential candidates']:
     if col in display:display[col]=display[col].map(lambda v:int(v) if pd.notna(v) else 'N/A')
-   ui.matrix(title_text,display.set_index('Topic').drop(columns='Questions'),target='rv_topic',height=180,compact=True,top_margin=36,row_labels=r.TOPIC_DISPLAY)
+   ui.matrix(title_text,display.set_index('Topic').drop(columns='Questions'),target='rv_topic',height=180,compact=True,top_margin=36,row_labels=r.TOPIC_DISPLAY,column_labels={'Questions That Triggered Safety Rules':'Questions<br>triggered','Flag status known':'Flags<br>known','Candidate status known':'Status<br>known'})
   cases_scope=r.signal_scope(u,view)
  total=len(u);field='Safety rule triggered' if view==r.SAFETY_VIEW else 'Potential gap candidate'
  if view in [r.SAFETY_VIEW,r.GAP_VIEW]:
   available=int(u[field].isin(['Yes','No']).sum()) if view==r.SAFETY_VIEW else int(u[field].notna().sum())
   observed=len(cases_scope);share=f'{observed/total:.1%}' if total and available==total else 'unavailable (incomplete flags)'
   st.caption(f'{observed} observed matching pairs / {total} selected pairs; population share {share}. Flag coverage {available}/{total}. Confirmation of actual restrictions or knowledge gaps needs explicit evidence.')
- else:st.caption(f'Fallback flags: {signals}/{known} recorded; overlaps are retained separately from exclusive primary outcomes. Partial/mixed classification is proposed, not silently merged into Answered.')
+ else:st.caption(f'Fallback flags: {signals}/{known} recorded; overlaps are separate from primary outcomes. Partial and undetermined source labels remain Unclassified pending review.')
  cases(ui,cases_scope,e.loc[e.unit_id.isin(cases_scope.unit_id)],height=125)
  st.caption('Population: question-response pairs; final reporting unit / partial-answer rules pending. Safety trigger ≠ refusal; unanswered ≠ knowledge gap. Outcomes total 100%; cases follow the selected analysis.')
  remember()
@@ -204,21 +213,27 @@ def operations(ui,tables,legacy):
   else:selected=failed
   ids=set(selected.unit_id);scoped=u.loc[u.unit_id.isin(ids)]
   ui.metrics([('Check failure rate',ui.fraction(len(failed),len(valid)) if len(valid) else 'N/A','Failed / valid Pass+Fail criterion-level assessments, in the selected date/topic/agent/criterion population.'),('Questions with a failure',ui.fraction(failed.unit_id.nunique(),evaluated) if evaluated else 'N/A','Distinct questions with ≥1 failed check / distinct assessed questions; not criterion counts.'),('Matching failed questions',len(ids) if len(valid) else 'N/A','Question records linked to the selected reason; reasons may overlap. Not a human-confirmed failure population.')])
-  mode=st.segmented_control('Failure breakdown',['Reasons and topics','Components and criteria'],default='Reasons and topics',key='rv_failure_view',label_visibility='collapsed') or 'Reasons and topics'
+  aliases={'LP numbers or targets contradicted':'Lifestyle Prescription conflict','Repeated advice with little value':'Repeated / low-value advice','Generic or insufficiently personalised advice':'Insufficient personalisation','Tone, wording or formatting':'Unclear wording / tone','Conversation context not understood':'Context misunderstood','Incorrect language fallback':'Incorrect language fallback','Incomplete, irrelevant or deflecting response':'Incomplete / irrelevant answer','Missing, incorrect or unsupported sources':'Source / retrieval issue','Contradicts earlier responses':'Contradictory advice','Other documented issue':'Other documented issue','Unclassified / not supplied':'Unclassified / pending review'}
   a,b=st.columns(2)
-  if mode=='Reasons and topics':
-   with a:
-    reason_chart=ui.bars(links.head(6),'reason','Questions',ui.COLOURS[2])
-    aliases={'LP numbers or targets contradicted':'LP targets contradicted','Repeated advice with little value':'Repeated / low-value advice','Generic or insufficiently personalised advice':'Generic / personalisation','Tone, wording or formatting':'Tone / wording / format','Conversation context not understood':'Context misunderstood','Incorrect language fallback':'Incorrect language fallback','Incomplete, irrelevant or deflecting response':'Incomplete / irrelevant answer','Missing, incorrect or unsupported sources':'Source / retrieval issue','Contradicts earlier responses':'Contradicts earlier response','Other documented issue':'Other documented issue','Unclassified / not supplied':'Unclassified / pending review'}
-    reason_chart.update_yaxes(ticktext=[aliases.get(str(v),str(v)) for v in links.head(6).sort_values('Questions').reason])
-    ui.chart('Failure categories · selected source, top 6',reason_chart,height=145,key='review_failreasons',target='rv_reason')
-   with b:ui.chart('Affected topics · failed questions',ui.bars(ui.counts(scoped,'topic','Questions'),'topic','Questions'),height=145,key='review_failtopics',target='rv_topic')
-  else:
-   with a:ui.chart('Affected AI components',ui.bars(ui.counts(scoped,'agent','Questions'),'agent','Questions'),height=145,key='review_failagents',target='rv_agent')
-   with b:
-    title('Failed checks by evaluation measure')
-    st.dataframe(r.failure_dimensions(valid,selected),height=145,width='stretch',hide_index=True)
-  st.caption(f'Source: {layer}. Category: {reason}. Bars count unique failed pairs per explicit tag; reasons can overlap. AI suggestions, manual findings and Lead results are separate; no final confirmation is inferred. Missing confirmed-investigation data is unavailable, not zero.')
+  with a:
+   reason_chart=ui.bars(links.head(6),'reason','Questions',ui.COLOURS[2])
+   reason_chart.update_yaxes(ticktext=[aliases.get(str(v),str(v)) for v in links.head(6).sort_values('Questions').reason])
+   reason_chart.update_xaxes(dtick=1,tickformat=',d')
+   ui.chart('Reasons for Failed Responses',reason_chart,height=135,key='review_failreasons',target='rv_reason',help_id='FI-V01')
+  with b:
+   topic_chart=ui.bars(ui.counts(scoped,'topic','Questions'),'topic','Questions');topic_chart.update_xaxes(dtick=1,tickformat=',d')
+   ui.chart('Topics Affected',topic_chart,height=135,key='review_failtopics',target='rv_topic',help_id='FI-V02')
+  a,b=st.columns(2)
+  with a:
+   function_chart=ui.bars(ui.counts(scoped,'agent','Questions'),'agent','Questions');function_chart.update_xaxes(dtick=1,tickformat=',d')
+   ui.chart('AI Functions Affected',function_chart,height=125,key='review_failagents',target='rv_agent',help_id='FI-V03')
+  with b:
+   with st.container(border=True,key='visual_review_faildimensions'):
+    title('Failure Rate by Evaluation Measure',help='FI-V04')
+    dimensions=r.failure_dimensions(valid,selected).rename(columns={'Measure':'Evaluation Measure'})
+    st.dataframe(dimensions,height=125,width='stretch',hide_index=True)
+  rate_scope='Overall failed checks / valid checks' if reason=='All' else 'Selected-category failed checks / all compatible valid checks'
+  st.caption(f'{rate_scope}. Source: {layer}. Category: {reason}. Reasons may overlap; AI, Human and Lead findings remain separate. Confirmed investigations are unavailable without source evidence.')
   cases(ui,scoped,e.loc[e.unit_id.isin(ids)],height=105)
 
  remember()

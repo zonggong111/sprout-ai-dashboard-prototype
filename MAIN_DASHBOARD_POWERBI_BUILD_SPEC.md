@@ -47,11 +47,11 @@ The reason bar and case Table are visible together. In Power BI use a linked Rea
 
 ## Benchmark and alignment refinement
 
-The current benchmark definitions and source links are maintained centrally in `src/benchmarks.py`; affected metric definitions are in `src/master_catalog.py`. The 51% GA4 Engagement Rate reference is not applied to engagement seconds/session. It remains contextual until engaged-session and total-session fields are validated. UPAL's 44% monthly repeat-user result and the Parkinson's chatbot conversation-depth results are context only because their periods/definitions are not established as comparable. Parent Feedback now includes Positive Rating Rate = positive / (positive + negative), excluding general feedback, with a proposed 90% internal target pending confirmation. The PICU study's 44/46 result is contextual evidence, not an industry standard.
+The current benchmark definitions and source links are maintained centrally in `src/benchmarks.py`; affected metric definitions are in `src/master_catalog.py`. The 51% published GA4 Engagement Rate reference is not applied to engagement seconds/session. The prototype now calculates a mock Engagement Rate from explicit synthetic session flags; the percentage-point difference demonstrates the intended display, not real portal performance. Actual GA engaged-session and total-session fields remain pending. UPAL's 44% monthly repeat-user result and the Parkinson's chatbot conversation-depth results are context only because their periods/definitions are not established as comparable. Parent Feedback includes Positive Rating Rate = positive / (positive + negative), excluding general feedback, with a proposed 90% internal target pending confirmation. The PICU study's 44/46 result is contextual evidence, not an industry standard.
 
 Keep the existing Negative Submission Share definition and all original rates. The historical Beta references remain Information and Recommendation Accuracy/Quality at 80% and Guardrail Safety at 100%; these are not approved production targets. Google Core Web Vitals LCP/INP are future Metric Dictionary requirements only until the corresponding real-user telemetry exists.
 
-For layout parity, retain the native 1440 × 810 grid and align visual boundaries within each row. Group a local measure selector with its chart; set neighboring charts to the same row height. The Portal Reach trend/heatmap row and feature-usage row, the Usage & Journey selector/chart row, and the Feedback mix/reason/Matrix row use these shared boundaries. Exact target statuses, native visual mappings and selector/filter handling are documented in `04_POWERBI_IMPLEMENTATION_GUIDE.md` and `05_INTERACTION_MATRIX.md`.
+For layout parity, retain the native 1440 × 810 grid and align visual boundaries within each row. Group the Portal Feature Usage selector with its bar chart; set neighboring charts to the same row height. The Portal Reach trend/heatmap row, the three Usage & Journey charts, and the Feedback mix/reason/Matrix row use shared boundaries. Failure Investigation uses four related visuals in a balanced 2 × 2 arrangement. Exact target statuses, native visual mappings and selector/filter handling are documented below.
 
 ## Selection Pane, bookmarks and reset
 
@@ -72,7 +72,7 @@ The current report has six Main destinations: Portal Reach & Engagement, iSprout
 
 | Current visual IDs | Native Power BI equivalent and interaction |
 |---|---|
-| PR-K01–PR-K06 | Six Cards. PR-K06 shows N/A until GA4 engaged and total sessions exist. The 51% published median is context only. |
+| PR-K01–PR-K06 | Six Cards. PR-K06 divides mock engaged sessions by selected mock sessions and displays the 51% published external reference; the difference is a design demonstration. Actual GA fields remain pending. Returning users are derived from later synthetic sessions, independently of first-logins. |
 | PR-V01 | Line chart with one Field Parameter measure, Date Table and Day/Week/Month grain parameter. |
 | PR-F01–PR-F04 | One ranked bar chart switched by Field Parameter or disconnected measure selector; selection filters only source-compatible portal records. |
 | PR-V03 | Matrix with weekday rows, Singapore-hour columns and conditional background formatting; select a cell to filter compatible events. |
@@ -81,7 +81,7 @@ The current report has six Main destinations: Portal Reach & Engagement, iSprout
 | UJ-K01–UJ-K05 | Five Cards; the UJ-K05 research values are context text, not target comparisons. |
 | UJ-V01 | Funnel visual with ordered, linked user/session stages. |
 | UJ-V02 | Clustered horizontal bar chart with native Edit Interactions filtering linked entry sessions. |
-| UJ-V03 | Line chart with a measure selector and Day/Week/Month Date Table grain. The selector and plot form one visual group. |
+| UJ-V03 | Native dual-series Line Chart of distinct chat-entry sessions and Send-button event counts on one Day/Week/Month Date Table axis. Do not interpret their difference as drop-off. |
 | UJ-V04–UJ-V05 | Native column charts, preserving separate GA event and backend conversation populations. |
 | PN-K01–PN-K03 | Three Cards; undated historical group counts stay independent of selected reporting dates. |
 | PN-V01–PN-V02 | Ranked horizontal bar charts; selection filters case IDs where an explicit relationship exists. |
@@ -92,15 +92,15 @@ The current report has six Main destinations: Portal Reach & Engagement, iSprout
 | PF-V03 | Matrix with conditional background formatting and native topic/case filtering. |
 | AA-K01–AA-K04 | Four Cards; fallback signals are separate from exclusive primary outcomes. |
 | AA-V01 | Native 100% stacked bar for one exclusive primary outcome per pair. |
-| AA-V02–AA-V04 | Native matrices with conditional formatting and source-compatible Edit Interactions; use pair ID drillthrough for full evidence. |
+| AA-V02–AA-V04 | Native matrices with conditional formatting and source-compatible Edit Interactions; use pair ID drillthrough for full evidence. AA-V03 counts distinct triggered question-response pairs; known-status coverage is not a count of separate rule flags. |
 | AA-D01 | Native bar chart and case drillthrough for separate backend logs; do not join unrelated Beta/GA aggregates. |
 | EP-K01–EP-K06 | Six Cards; distinguish any assessment from all required checks complete. |
 | EP-V01 | Native line chart of weighted pass rates with orange dashed historical Beta reference series at A/Q 80% and Safety 100%; eligible checks drive numerators/denominators. |
 | EP-V02–EP-V03 | Native Matrix with conditional formatting, numerator/denominator, applicability blanks and red adverse text against historical Beta references. |
 | EP-D01 | Separate native compare page with Date Table periods, DAX weighted pass measures and bookmarks/drillthrough. |
 | FI-K01–FI-K03 | Three Cards filtered within one selected evaluation-source layer. |
-| FI-V01–FI-V03 | Ranked bar charts and Edit Interactions over the explicit case/reason bridge. |
-| FI-V04 | Native Matrix of failed/eligible evaluated checks by measure. |
+| FI-V01–FI-V03 | Three ranked Bar Charts in a 2 × 2 investigation grid with FI-V04. Edit Interactions filter related visuals through explicit case/reason IDs within one selected finding source. |
+| FI-V04 | Native Matrix of failed and valid checks by measure. With a reason selected, the numerator is category-linked failed checks while the denominator remains all compatible valid checks; label that rate as category-specific. |
 | SO-K01–SO-K05 | Five Cards with explicitly proposed or illustrative service references; API/AI latency is never labelled LCP or INP. |
 | SO-V01–SO-V02 | Native line charts with Date Table and service-specific measures; use a dashed DAX reference series only for a comparable metric. |
 | SO-V03 | Native bar chart of illustrative service alerts. |
@@ -108,3 +108,11 @@ The current report has six Main destinations: Portal Reach & Engagement, iSprout
 | OPS-VITAL-LCP, OPS-VITAL-INP | Future Metric Dictionary requirements, not current visuals. Add native Card/line only after real-user p75 telemetry exists. |
 
 Shared controls use native between-date slicers, Date Table/Field Parameters for grain, Field Parameters or disconnected selector measures for metric switching, Page Navigator or Bookmark Navigator for report views, Clear All Slicers/bookmark reset, and native information buttons plus Selection Pane/bookmarks for the persistent explanations. The Streamlit click-to-open detail screen maps to a native Drillthrough page; no custom visual or JavaScript is required. If a browser interaction's mechanics differ, preserve its selected context and business result through these native controls.
+
+The combined Failure Investigation page contains four charts, three summary cards, source/date/function filters and a case-evidence table. At the 1440 × 810 reference size, its content requires vertical page scrolling to keep the six-category reason labels and evidence table legible. A native Power BI build can retain the four charts on the main report page and place the full evidence table on a dedicated case Drillthrough page; the prototype keeps the table directly below the charts as requested. Do not clip the table or shrink its text solely to claim one-screen fit. The actual GCC Power BI environment and bookmark/filter preservation still require implementation testing.
+
+The collapsed **More Filters** area maps to a Power BI button and bookmarks controlling slicer visibility through the Selection Pane. Primary slicers remain directly visible; the clear bookmark resets hidden slicers too. The native Streamlit calendar inherits browser locale; the deployed numeric date format is locale neutral, while English calendar labels require an English browser preference.
+
+AI Open-to-Send Conversion is distinct users with a later recorded Send click divided by eligible distinct users who opened AI after a portal visit in the same ordered session. In the synthetic fixture it is 38/44 = 86.4%; the 80% reference is a proposed target pending approval. This is distinct from session-based Entry-to-Send Rate and does not establish successful message submission.
+
+For primary answerability outcomes, explicit Partly answered and Other / undetermined source tags map to **Unclassified — Pending Review**. The source tags are retained at case level. This yields one outcome per question-response pair while preserving the four requested business categories as provisional. The partial-answer decision rule requires approval before any unclassified case can be assigned to Answered or an unanswered category.

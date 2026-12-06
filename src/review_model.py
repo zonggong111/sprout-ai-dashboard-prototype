@@ -4,8 +4,8 @@ import plotly.express as px
 from src import answerability_model as m
 from src import beta_framework as framework
 
-OUTCOMES=framework.OUTCOMES
-OUTCOME_DISPLAY={**framework.DISPLAY,OUTCOMES[2]:'Safety / scope decline',OUTCOMES[3]:'Possible information gap',OUTCOMES[4]:'Other unanswered'}
+OUTCOMES=['Answered','Unable to Answer — Possible Knowledge Gap','Declined Due to Safety or Scope Rules','Other Unanswered Questions','Unclassified — Pending Review']
+OUTCOME_DISPLAY=dict(zip(OUTCOMES,['Answered','Possible knowledge gap','Safety / scope decline','Other unanswered','Unclassified']))
 DEFAULT_VERSION=framework.DEFAULT_VERSION
 TIME_SERIES_VERSION=framework.TIME_SERIES_VERSION
 VERSIONS=[DEFAULT_VERSION,TIME_SERIES_VERSION]
@@ -15,7 +15,11 @@ TOPIC_DISPLAY={'Healthy Eating / Nutrition':'Eating / nutrition','Growth & Devel
 SAFETY_VIEW='Topics That Trigger Safety or Scope Rules'
 GAP_VIEW='Topics Where Information May Be Missing'
 
-def data():return framework.data()
+def data():
+ u,e=framework.data()
+ mapping={framework.OUTCOMES[0]:OUTCOMES[0],framework.OUTCOMES[2]:OUTCOMES[2],framework.OUTCOMES[3]:OUTCOMES[1],framework.OUTCOMES[4]:OUTCOMES[3],framework.OUTCOMES[1]:OUTCOMES[4],framework.OUTCOMES[5]:OUTCOMES[4]}
+ u['Reporting outcome']=u['Reporting outcome'].map(mapping).fillna(OUTCOMES[4])
+ return u,e
 def criteria_for(agent='All'):return framework.criteria_for(agent)
 def coverage(units,assessments):return framework.coverage(units,assessments)
 

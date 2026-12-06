@@ -1,13 +1,19 @@
 """Traceable synthetic GA requirements models, never a production GA adapter."""
 import hashlib
+from functools import lru_cache
+from pathlib import Path
 import pandas as pd
 import plotly.graph_objects as go
 
-METRICS={'Page views':('views','page_views'),'Active users':('users','active_users'),'Views / active user':('views/user','views_per_active_user'),'Avg engagement / active user':('seconds/user','engagement_per_active_user')}
+METRICS={'Page Views':('views','page_views'),'Active Users':('users','active_users'),'Average Views per Active User':('views/user','views_per_active_user'),'Average Engagement Time per Active User':('seconds/user','engagement_per_active_user')}
+METRIC_ALIASES={'Page views':'Page Views','Active users':'Active Users','Views / active user':'Average Views per Active User','Avg engagement / active user':'Average Engagement Time per Active User'}
 ACTION_LABELS={'child_card_select':'Select child profile','resource_card_click':'Click a resource card','complete_lq':'Click questionnaire button','view_health_plan':'Click Health Plan button','view_personalised_recommendations':'Click recommendations button'}
 
 def prepare(events):
  w=events.copy();w['Original event name']=w.event_name;w['Original page name']=w.page_title.fillna('Page not recorded')
+ if 'data_notice' in w and len(w) and w.data_notice.fillna('').str.contains('SYNTHETIC',case=False).all():
+  flags=synthetic_session_flags()
+  w=w.merge(flags[['user_id_anonymised','session_id','is_engaged_session','is_returning_session']],on=['user_id_anonymised','session_id'],how='left',validate='many_to_one')
  for legacy in ['complete_lq','view_health_plan','view_personalised_recommendations']:
   mask=w.event_name.eq(legacy);w.loc[mask,'cta_label']=legacy;w.loc[mask,'event_name']='cta_click'
  # Explicit synthetic flag used to exercise the proposed Active Users design.
@@ -21,6 +27,11 @@ def prepare(events):
  w['Business function']=w['Original page name'].map(function_for)
  w['System page']=w['Business function'].eq('System and access')
  return w
+
+@lru_cache(maxsize=1)
+def synthetic_session_flags():
+ path=Path(__file__).resolve().parents[1]/'outputs/tables/cleaned/synthetic_ga4_sessions.csv'
+ return pd.read_csv(path)
 
 def function_for(title):
  s=str(title).lower().replace('–',' ').replace('-',' ')
@@ -42,13 +53,15 @@ def stats(w):
  active=w.loc[flags.fillna(False),'user_id_anonymised'].dropna().nunique() if flags.notna().any() else None
  views=int(w.event_name.eq('page_view').sum())
  first=w.loc[w.is_first_login.astype(str).str.lower().eq('true'),'user_id_anonymised'].nunique() if 'is_first_login' in w else None
- returning=w.loc[w.is_returning_user.astype(str).str.lower().eq('true'),'user_id_anonymised'].nunique() if 'is_returning_user' in w else None
- return dict(users=users,sessions=sessions,page_views=views,active_users=active,views_per_active_user=views/active if active else None,engagement_per_active_user=duration/active if active and pd.notna(duration) else None,engagement_per_session=duration/sessions if sessions and pd.notna(duration) else None,total_engagement=duration,first=first,returning=returning,cta_clicks=int(w.event_name.eq('cta_click').sum()))
+ returning_field='is_returning_user' if 'is_returning_user' in w else 'is_returning_session' if 'is_returning_session' in w else None
+ returning=w.loc[w[returning_field].astype(str).str.lower().eq('true'),'user_id_anonymised'].nunique() if returning_field and w[returning_field].notna().all() else None
+ engaged=w.loc[w.is_engaged_session.astype(str).str.lower().eq('true'),['user_id_anonymised','session_id']].drop_duplicates().shape[0] if 'is_engaged_session' in w and w.is_engaged_session.notna().all() else None
+ return dict(users=users,sessions=sessions,engaged_sessions=engaged,engagement_rate=engaged/sessions if sessions and engaged is not None else None,page_views=views,active_users=active,views_per_active_user=views/active if active else None,engagement_per_active_user=duration/active if active and pd.notna(duration) else None,engagement_per_session=duration/sessions if sessions and pd.notna(duration) else None,total_engagement=duration,first=first,returning=returning,cta_clicks=int(w.event_name.eq('cta_click').sum()))
 
 def feature_table(w,metric,group='Business function',pages='All pages'):
  if pages=='Business pages only':w=w.loc[~w['System page']]
  elif pages=='System/access only':w=w.loc[w['System page']]
- key=METRICS[metric][1];rows=[]
+ metric=METRIC_ALIASES.get(metric,metric);key=METRICS[metric][1];rows=[]
  for name,g in w.groupby(group,dropna=False):
   s=stats(g);value=s[key];status='Recorded example activity'
   complete='page_view_coverage_complete' in g and g.page_view_coverage_complete.fillna(False).eq(True).all()
@@ -62,7 +75,7 @@ def trend(w,metric,grain,bounds):
  freq={'Day':'D','Week':'W-SUN','Month':'M'}[grain];work=w.copy();work['period']=pd.to_datetime(work.event_timestamp,utc=True).dt.tz_localize(None).dt.to_period(freq).dt.start_time
  rows=[]
  for date,g in work.groupby('period'):
-  s=stats(g);rows.append({'period':date,'Value':s['cta_clicks' if metric=='CTA clicks' else METRICS[metric][1]]})
+  s=stats(g);rows.append({'period':date,'Value':s['cta_clicks' if metric=='CTA clicks' else METRICS[METRIC_ALIASES.get(metric,metric)][1]]})
  periods=pd.period_range(bounds[0],bounds[1],freq=freq).start_time
  data=pd.DataFrame(rows,columns=['period','Value']).set_index('period').reindex(periods).rename_axis('period').reset_index()
  return data

@@ -116,7 +116,8 @@ def test_runtime_only_uses_fictional_cases(model):
 def test_preserve_portal_kpi_baseline():
     p=Path(__file__).resolve().parents[1]/'outputs/tables/cleaned/cleaned_ga_events.csv'
     k=x.portal_summary(pd.read_csv(p))
-    assert [k[v] for v in ['unique_users','first_time_users','returning_users','page_views']]==[47,17,30,211]
+    # The design-only page-view extension adds 24 explicit feature visits.
+    assert [k[v] for v in ['unique_users','first_time_users','returning_users','page_views']]==[47,17,30,235]
     assert round(k['average_engagement_seconds'],1)==96.6
 
 def test_preserve_conversation_kpi_baseline():

@@ -27,7 +27,8 @@ def test_outcomes_and_independent_signals():
  unknown=u.copy();unknown['Potential gap candidate']=pd.NA
  assert r.signal_scope(unknown,r.GAP_VIEW).empty
  assert r.signal_counts(unknown,r.GAP_VIEW).Cases.isna().all()
- assert 'Partly answered' in r.OUTCOMES
+ assert 'Unclassified — Pending Review' in r.OUTCOMES
+ assert u.loc[u.raw_outcome.eq('Partly answered'),'Reporting outcome'].eq('Unclassified — Pending Review').all()
 
 def test_weighted_calendar_trends_and_applicability():
  u,e,b=population()

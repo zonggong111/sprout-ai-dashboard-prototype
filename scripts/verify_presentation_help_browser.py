@@ -78,8 +78,8 @@ with sync_playwright() as p:
  for index in ([2,3,4] if os.environ.get('RESUME_AUDIT') else [0,1,2,3,7,4]):
   f=nav(pg,index);audit(f,'page'+str(index))
   if index==0:
-   for metric in ['Active users','Views / active user','Avg engagement / active user','Page views']:
-    choose(f,'Portal Feature Usage metric',metric);pg.wait_for_timeout(600)
+   for metric in ['Active Users','Average Views per Active User','Average Engagement Time per Active User','Page Views']:
+    choose(f,'Measure',metric);pg.wait_for_timeout(600)
     audit(f,'feature_'+metric.replace(' ','_').replace('/','per'))
    f.get_by_role('button',name='Portal details',exact=True).click();pg.wait_for_timeout(600);audit(f,'feature_details');layout(pg,f,'feature_details')
    f.get_by_role('button',name='Recorded Portal Actions',exact=True).click();pg.wait_for_timeout(600);audit(f,'action_details');layout(pg,f,'action_details');f.get_by_role('button',name='Back to report',exact=True).click();pg.wait_for_timeout(600)
@@ -97,7 +97,7 @@ with sync_playwright() as p:
    f.get_by_text('By AI Function',exact=True).click();pg.wait_for_timeout(600);audit(f,'function_matrix')
    f.get_by_role('button',name='Compare periods',exact=True).click();pg.wait_for_timeout(600);audit(f,'compare');layout(pg,f,'compare');f.get_by_role('tab',name='Failed cases after the change',exact=True).click();audit(f,'comparison_cases');f.get_by_role('button',name='Back to report',exact=True).click();pg.wait_for_timeout(600)
    f.get_by_role('button',name='Investigate failures',exact=True).click();pg.wait_for_timeout(600);audit(f,'failure_reasons')
-   f.get_by_text('Components and criteria',exact=True).click();pg.wait_for_timeout(600);audit(f,'failure_components');f.get_by_role('button',name='View case',exact=True).click();pg.wait_for_timeout(500);audit(f,'failure_case');f.get_by_role('button',name='Back to report',exact=True).click();pg.wait_for_timeout(500)
+   audit(f,'failure_components');f.get_by_role('button',name='View case',exact=True).click();pg.wait_for_timeout(500);audit(f,'failure_case');f.get_by_role('button',name='Back to report',exact=True).click();pg.wait_for_timeout(500)
    f.get_by_role('button',name='Filters & definitions',exact=True).click();pg.wait_for_timeout(600);audit(f,'advanced');layout(pg,f,'advanced');f.get_by_role('button',name='Back to report',exact=True).click();pg.wait_for_timeout(600)
    f.get_by_text('Service operations',exact=True).click();pg.wait_for_timeout(600);audit(f,'service')
  b.close()

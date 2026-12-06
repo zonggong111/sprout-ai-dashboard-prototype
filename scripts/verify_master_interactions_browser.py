@@ -37,8 +37,12 @@ def layout(pg,f,name):
  while dims!=[1440,810,810] and time.time()<deadline and not f.get_by_test_id('stException').count():
   pg.wait_for_timeout(150);dims=f.locator('.st-key-report_canvas').evaluate('e=>[e.clientWidth,e.clientHeight,e.scrollHeight]')
  pg.mouse.move(5,740);pg.screenshot(path=str(OUT/(name+'.png')))
- assert dims==[1440,810,810],(name,dims)
- assert f.get_by_test_id('stMain').evaluate('e=>e.scrollHeight<=e.clientHeight+1'),name
+ if name in {'reason_filter_dimensions','confirmed_source_unavailable'}:
+  assert dims[0:2]==[1440,810] and 810<dims[2]<960,(name,dims)
+  assert f.get_by_test_id('stMain').evaluate('e=>e.scrollHeight>e.clientHeight'),name
+ else:
+  assert dims==[1440,810,810],(name,dims)
+  assert f.get_by_test_id('stMain').evaluate('e=>e.scrollHeight<=e.clientHeight+1'),name
  cards=f.locator('[class*=st-key-visual_],[class*=st-key-matrix_]')
  bad=cards.evaluate_all('es=>es.flatMap(c=>Array.from(c.querySelectorAll(".main-svg text")).filter(e=>{let r=e.getBoundingClientRect(),b=c.getBoundingClientRect();return getComputedStyle(e).visibility!=="hidden"&&r.width>1&&(r.left<b.left-2||r.right>b.right+2||r.top<b.top-2||r.bottom>b.bottom+2)}).map(e=>e.textContent))')
  assert not bad,(name,bad)
@@ -51,18 +55,20 @@ def passed(msg):report['checks'].append(msg);print('PASS',msg,flush=True)
 with sync_playwright() as p:
  b=p.chromium.launch(channel='chrome');pg=b.new_page(viewport={'width':1366,'height':768});pg.goto(URL);wait_root(pg)
  f=nav(pg,0)
- for metric in ['Active users','Views / active user','Avg engagement / active user','Page views']:
-  choose(f,'Portal Feature Usage metric',metric);pg.wait_for_timeout(700)
+ expect(f.get_by_test_id('stMetricValue').nth(2)).to_have_text('40')
+ expect(f.get_by_test_id('stMetricValue').nth(5)).to_have_text('58.3% (70/120)')
+ for metric in ['Active Users','Average Views per Active User','Average Engagement Time per Active User','Page Views']:
+  choose(f,'Measure',metric);pg.wait_for_timeout(700)
   expect(f.locator('.st-key-visual_portal_feature .js-plotly-plot')).to_be_visible()
  passed('Portal Feature Usage switches all four measures, units and rankings')
  for metric in ['Active users','Avg engagement / active user','CTA clicks','Page views']:
   choose(f,'Trend metric',metric);pg.wait_for_timeout(500)
  passed('Usage trend selects compatible single-unit measures')
  f.locator('.st-key-visual_portal_feature .barlayer .point').last.click(force=True);pg.wait_for_timeout(900)
- expect(f.get_by_test_id('stMetricValue').nth(3)).not_to_have_text('211')
- assert int(f.get_by_test_id('stMetricValue').nth(3).inner_text())<211
+ expect(f.get_by_test_id('stMetricValue').nth(3)).not_to_have_text('235')
+ assert int(f.get_by_test_id('stMetricValue').nth(3).inner_text())<235
  f.get_by_role('button',name='Clear filters',exact=True).click();pg.wait_for_timeout(700)
- expect(f.get_by_test_id('stMetricValue').nth(3)).to_have_text('211')
+ expect(f.get_by_test_id('stMetricValue').nth(3)).to_have_text('235')
  passed('Feature selection filters compatible GA metrics and Clear restores source counts')
  f.get_by_role('button',name='Portal details',exact=True).click();expect(f.get_by_role('heading',name='Portal Feature Usage Details')).to_be_visible();layout(pg,f,'feature_details')
  choose(f,'Feature grouping','Original page name');choose(f,'Page inclusion','System/access only');pg.wait_for_timeout(800)
@@ -74,6 +80,14 @@ with sync_playwright() as p:
  f.get_by_role('button',name='Metric Dictionary',exact=True).click();expect(f.get_by_role('heading',name='Metric Dictionary',exact=True)).to_be_visible();layout(pg,f,'complete_dictionary')
  f.get_by_role('button',name='Back to report',exact=True).click();passed('Original pages, system inclusion, supporting actions and full dictionary are accessible')
  f=nav(pg,1);old=f.get_by_test_id('stMetricValue').nth(4).inner_text()
+ assert f.get_by_role('combobox',name='Activity measure').count()==0
+ traces=f.locator('.st-key-visual_activity .js-plotly-plot').evaluate('e=>e.data.map(t=>t.name)')
+ assert set(traces)=={'Chat Entry Sessions','Send Button Clicks'},traces
+ for grain in ['Day','Month','Week']:
+  choose(f,'Time granularity',grain);pg.wait_for_timeout(450)
+  traces=f.locator('.st-key-visual_activity .js-plotly-plot').evaluate('e=>e.data.map(t=>t.name)')
+  assert set(traces)=={'Chat Entry Sessions','Send Button Clicks'},(grain,traces)
+ passed('Dual-line iSprout activity shows entries and Send clicks together')
  f.locator('.st-key-visual_routes .barlayer .point').last.click(force=True);pg.wait_for_timeout(800)
  expect(f.get_by_test_id('stMetricValue').first).not_to_have_text('91')
  assert f.get_by_test_id('stMetricValue').nth(4).inner_text()==old
@@ -84,6 +98,7 @@ with sync_playwright() as p:
  f.get_by_role('heading').first.click();pg.wait_for_timeout(800);expect(f.get_by_test_id('stMetricValue').first).to_have_text('33');clear(pg,f)
  passed('Freely selected start/end dates recalculate the actual selected pair population')
  f.locator('[class*="st-key-matrix_How"] .scatterlayer .points .point').first.click(force=True)
+ f.get_by_text('More Filters',exact=True).click()
  expect(f.get_by_role('combobox',name='How the question was handled',exact=True)).to_have_value('Answered');pg.wait_for_timeout(800)
  expect(f.get_by_test_id('stMetricValue').first).to_have_text('22');clear(pg,f)
  f.locator('[class*="st-key-matrix_Answer"] .scatterlayer .points .point').first.click(force=True)
@@ -91,6 +106,9 @@ with sync_playwright() as p:
  passed('Exclusive outcome and topic selections filter their linked population')
  for view in ['Topics That Trigger Safety or Scope Rules','Topics Where Information May Be Missing']:
   f.get_by_text(view,exact=True).click();pg.wait_for_timeout(700)
+  if view=='Topics That Trigger Safety or Scope Rules':
+   assert 'Questionstriggered' in f.locator('.st-key-report_canvas').inner_text()
+   assert 'Flag coverage 72/72' in f.locator('.st-key-report_canvas').inner_text()
   f.get_by_role('button',name='View case',exact=True).click();expect(f.get_by_role('heading',name='Actual Question and Response',exact=True)).to_be_visible();layout(pg,f,'case_'+('trigger' if 'Trigger' in view else 'candidate'))
   expect(f.get_by_text('Confirmed knowledge gap:',exact=False)).to_have_count(1)
   f.get_by_role('button',name='Back to report',exact=True).click();pg.wait_for_timeout(700)
@@ -118,7 +136,15 @@ with sync_playwright() as p:
  f.locator('.st-key-visual_review_failreasons .barlayer .point').last.click(force=True);pg.wait_for_timeout(700)
  expect(f.get_by_test_id('stMetricValue').last).not_to_have_text('21')
  assert int(f.get_by_test_id('stMetricValue').last.inner_text())<21
- f.get_by_text('Components and criteria',exact=True).click();layout(pg,f,'reason_filter_dimensions')
+ expect(f.get_by_text('AI Functions Affected',exact=True)).to_be_visible()
+ expect(f.get_by_text('Failure Rate by Evaluation Measure',exact=True)).to_be_visible()
+ f.locator('.st-key-visual_review_failtopics .barlayer .point').last.click(force=True);pg.wait_for_timeout(600)
+ f.get_by_text('More Filters',exact=True).click()
+ assert f.get_by_role('combobox',name='Topic',exact=True).input_value()!='All'
+ f.locator('.st-key-visual_review_failagents .barlayer .point').last.click(force=True);pg.wait_for_timeout(600)
+ assert f.get_by_role('combobox',name='AI Function',exact=True).input_value()!='All'
+ f.get_by_text('More Filters',exact=True).click()
+ layout(pg,f,'reason_filter_dimensions')
  f.get_by_role('button',name='View case',exact=True).click();expect(f.get_by_role('heading',name='Actual Question and Response',exact=True)).to_be_visible();f.get_by_role('button',name='Back to report',exact=True).click();pg.wait_for_timeout(600)
  passed('Failure category filters linked unique questions, criteria and source case evidence')
  for layer in ['Manual marking','Lead calibration','Confirmed investigation — unavailable']:

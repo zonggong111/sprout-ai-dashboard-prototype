@@ -3,7 +3,6 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
-from src.presentation_help import control
 from src import portal_model as p
 
 def render(ui,tables,dates,grain,legacy):
@@ -23,16 +22,21 @@ def render(ui,tables,dates,grain,legacy):
   for field,label,color in [('Entries','Entry sessions',ui.COLOURS[1]),('Sends','Send after entry',ui.COLOURS[0])]:fig.add_bar(y=routes['Entry route'].map(legacy._human_label),x=routes[field],orientation='h',name=label,customdata=routes[['Entry route']],marker_color=color)
   fig.update_layout(barmode='group');ui.chart('Chat Engagement by Entry Point',fig,height=220,key='routes',target='m_route',axis='customdata')
  with c:
-  with st.container(border=True,key='visual_journey_activity'):
-   metric=st.selectbox('Activity measure',['Chat-entry sessions','Send events'],key='journey_activity_metric',help=control('Activity measure'))
-   freq={'Day':'D','Week':'W-SUN','Month':'M'}[grain];work=events.copy();work['period']=pd.to_datetime(work.event_timestamp,utc=True).dt.tz_localize(None).dt.to_period(freq).dt.start_time
-   rows=[]
-   for date,g in work.groupby('period'):
-    if metric=='Send events':n=g.event_name.eq('chat_message_sent').sum()
-    else:n=g.loc[g.chat_entry_event_flag.astype(str).str.lower().eq('true'),['user_id_anonymised','session_id']].drop_duplicates().shape[0]
-    rows.append({'period':date,'Value':n})
-   periods=pd.period_range(dates[0],dates[1],freq=freq).start_time;data=pd.DataFrame(rows,columns=['period','Value']).set_index('period').reindex(periods).rename_axis('period').reset_index()
-   ui.chart(f'{grain} activity · {metric.lower()}',p.line(data,grain),height=150,key='activity',container=False)
+  freq={'Day':'D','Week':'W-SUN','Month':'M'}[grain];work=events.copy();work['period']=pd.to_datetime(work.event_timestamp,utc=True).dt.tz_localize(None).dt.to_period(freq).dt.start_time
+  rows=[]
+  for date,g in work.groupby('period'):
+   entries=g.loc[g.chat_entry_event_flag.astype(str).str.lower().eq('true'),['user_id_anonymised','session_id']].drop_duplicates().shape[0]
+   sends=int(g.event_name.eq('chat_message_sent').sum())
+   rows.append({'period':date,'Chat Entry Sessions':entries,'Send Button Clicks':sends})
+  periods=pd.period_range(dates[0],dates[1],freq=freq).start_time
+  data=pd.DataFrame(rows,columns=['period','Chat Entry Sessions','Send Button Clicks']).set_index('period').reindex(periods).rename_axis('period').reset_index()
+  fig=go.Figure()
+  for name,color in [('Chat Entry Sessions',ui.COLOURS[0]),('Send Button Clicks','#E58A18')]:
+   fig.add_scatter(x=data.period,y=data[name],mode='lines+markers',name=name,line=dict(color=color,width=2),connectgaps=False,hovertemplate='%{x|%d %b %Y}<br>'+name+': %{y:.0f}<extra></extra>')
+  ui.chart('iSprout AI Activity Over Time',fig,height=220,key='activity',help_id='UJ-V03')
+ opened=int(funnel.Users.iloc[1]);clicked=int(funnel.Users.iloc[2]);rate=clicked/opened if opened else None
+ if rate is not None:st.markdown(f'**AI Open-to-Send Conversion:** {clicked}/{opened} = **{rate:.1%}** · 🟠 **Proposed target: 80% — approval pending** · **{100*(rate-.8):+.1f} pp**')
+ else:st.markdown('**AI Open-to-Send Conversion:** N/A · 🟠 **Proposed target: 80% — approval pending**')
  a,b=st.columns([4,8])
  with a:
   inputs=ui.x.question_input_types(events)
