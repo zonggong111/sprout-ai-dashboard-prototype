@@ -603,17 +603,22 @@ def render_application(legacy):
         if page<4:
             bounds=legacy._available_date_bounds(tables)
             st.session_state.report_date_bounds=bounds
-            a,b,d=st.columns([4,2,2],vertical_alignment='bottom')
+            if page==0:date_col,grain_col,more_col,clear_col=st.columns([4.3,2,1.25,1.25],vertical_alignment='bottom')
+            elif page==1:date_col,grain_col,clear_col=st.columns([4.3,2,1.25],vertical_alignment='bottom')
+            elif page==2:date_col,grain_col,topic_col,clear_col=st.columns([3.7,1.8,2.6,1.2],vertical_alignment='bottom')
+            else:date_col,clear_col=st.columns([5,1],vertical_alignment='bottom')
             defaults=st.session_state.get('saved_controls',st.session_state.slicer_defaults)
-            with a:dates=st.date_input('Reporting dates (source UTC)',value=defaults.get('m_dates',bounds),min_value=bounds[0],max_value=bounds[1],key='m_dates',help=__import__('src.presentation_help',fromlist=['control']).control('Dates'))
+            with date_col:dates=st.date_input('Reporting dates (source UTC)',value=defaults.get('m_dates',bounds),min_value=bounds[0],max_value=bounds[1],key='m_dates',help=__import__('src.presentation_help',fromlist=['control']).control('Dates'))
             dates=tuple(dates) if dates and len(dates)==2 else bounds
             if page in (0,1,2):
-                with b:grain=st.selectbox('Time granularity',['Day','Week','Month'],index=['Day','Week','Month'].index(defaults.get('m_grain','Week')),key='m_grain',help=__import__('src.presentation_help',fromlist=['control']).control('Granularity'))
+                with grain_col:grain=st.selectbox('Time granularity',['Day','Week','Month'],index=['Day','Week','Month'].index(defaults.get('m_grain','Week')),key='m_grain',help=__import__('src.presentation_help',fromlist=['control']).control('Granularity'))
             else:grain=st.session_state.get('m_grain','Week')
-            with d:st.button('Clear filters',on_click=clear,width='stretch',help=__import__('src.presentation_help',fromlist=['control']).control('Clear filters'))
-            if page==2:selector('Topic','primary_topic',tables['cleaned_conversations'],'m_topic')
+            if page==2:
+                with topic_col:selector('Topic','primary_topic',tables['cleaned_conversations'],'m_topic')
             if page==0:
-                with st.expander('More Filters',expanded=False):selector('Content pillar','content_pillar',tables['cleaned_ga_events'],'m_pillar')
+                with more_col:
+                    with st.popover('More Filters',width='stretch'):selector('Content pillar','content_pillar',tables['cleaned_ga_events'],'m_pillar')
+            with clear_col:st.button('Clear filters',on_click=clear,width='stretch',help=__import__('src.presentation_help',fromlist=['control']).control('Clear filters'))
             with st.container(key=f'report_page_{page}'):
                 if page==0:portal(tables,dates,grain)
                 elif page==1:usage(tables,dates,grain,legacy)

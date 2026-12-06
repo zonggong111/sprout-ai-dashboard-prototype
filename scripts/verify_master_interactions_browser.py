@@ -148,7 +148,7 @@ with sync_playwright() as p:
  f.get_by_role('button',name='View case',exact=True).click();expect(f.get_by_role('heading',name='Actual Question and Response',exact=True)).to_be_visible();f.get_by_role('button',name='Back to report',exact=True).click();pg.wait_for_timeout(600)
  passed('Failure category filters linked unique questions, criteria and source case evidence')
  for layer in ['Manual marking','Lead calibration','Confirmed investigation — unavailable']:
-  choose(f,'Finding source',layer);pg.wait_for_timeout(700)
+  choose(f,'Assessment Source',layer);pg.wait_for_timeout(700)
   if layer.startswith('Confirmed'):expect(f.get_by_test_id('stMetricValue')).to_have_text(['N/A','N/A','N/A'])
  layout(pg,f,'confirmed_source_unavailable');passed('Judge/Human/Lead separated; absent confirmed investigation is N/A, not zero')
  f.get_by_role('button',name='Clear filters',exact=True).click();pg.wait_for_timeout(700)

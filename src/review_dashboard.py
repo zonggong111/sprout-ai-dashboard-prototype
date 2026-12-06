@@ -30,7 +30,7 @@ def remember():
 
 def select(label,values,key,**kwargs):
  if key in st.session_state and st.session_state[key] not in values:st.session_state[key]=values[0]
- names={'Time granularity':'Granularity','AI Function':'Function','Topic':'Topic','Evaluation measure':'Measure','How the question was handled':'Outcome','Finding source':'Finding source','Example dataset':'Example dataset','Test / service stage':'Stage','Failure category':'Failure category'}
+ names={'Time granularity':'Granularity','AI Function':'Function','Topic':'Topic','Evaluation measure':'Measure','How the question was handled':'Outcome','Assessment Source':'Finding source','Finding source':'Finding source','Example dataset':'Example dataset','Test / service stage':'Stage','Failure category':'Failure category'}
  kwargs['help']=control(names.get(label,label)) or kwargs.get('help')
  return st.selectbox(label,values,key=key,**kwargs)
 
@@ -51,36 +51,41 @@ def filters(ops=False):
  if 'rv_dates' not in st.session_state:st.session_state.rv_dates=default
  earliest=u.service_date.min().date();latest=max(u.service_date.max(),e.evaluation_date.max()).date()
  failure=ops and st.session_state.get('rv_ops_view')=='Failure investigation'
- a,b,c,d=st.columns([3,2,2,2],vertical_alignment='bottom')
+ if failure:date_col,agent_col,source_col,more_col,clear_col=st.columns([3.3,2.1,2.7,1.2,1.2],vertical_alignment='bottom')
+ elif ops:date_col,grain_col,agent_col,more_col,clear_col=st.columns([3.5,2,2.2,1.2,1.2],vertical_alignment='bottom')
+ else:date_col,topic_col,more_col,clear_col=st.columns([4.2,3.2,1.25,1.25],vertical_alignment='bottom')
  date_key=f'rv_date_widget_{st.session_state.get("rv_date_epoch",0)}'
  st.session_state.rv_active_date_key=date_key
  def dates_changed():
   if st.session_state.get('rv_active_date_key')==date_key:st.session_state.rv_dates=tuple(st.session_state.get(date_key,default))
- with a:dates=st.date_input('Reporting dates (source UTC)',value=st.session_state.rv_dates,min_value=earliest,max_value=latest,key=date_key,on_change=dates_changed,help=control('Dates'))
+ with date_col:dates=st.date_input('Reporting dates (source UTC)',value=st.session_state.rv_dates,min_value=earliest,max_value=latest,key=date_key,on_change=dates_changed,help=control('Dates'))
  if len(dates)==2:st.session_state.rv_dates=tuple(dates)
  if ops and not failure:
-  with b:grain=select('Time granularity',['Day','Week','Month'],'rv_grain',index=1 if 'rv_grain' not in st.session_state else 0)
+  with grain_col:grain=select('Time granularity',['Day','Week','Month'],'rv_grain',index=1 if 'rv_grain' not in st.session_state else 0)
  else:grain=st.session_state.get('rv_grain','Week')
- with d:st.button('Clear filters',on_click=reset,width='stretch',help=control('Clear filters'))
+ with clear_col:st.button('Clear filters',on_click=reset,width='stretch',help=control('Clear filters'))
  if ops:
-  with c:agent=select('AI Function',['All',*sorted(u.loc[u.criteria_version.eq(version)].agent.unique())],'rv_agent',help=control('Function'))
+  with agent_col:agent=select('AI Function',['All',*sorted(u.loc[u.criteria_version.eq(version)].agent.unique())],'rv_agent',help=control('Function'))
  else:agent=st.session_state.get('rv_agent','All')
  if failure:
   def layer_changed():st.session_state.rv_reason='All'
-  select('Finding source',['LLM Judge','Human','Lead','Confirmed investigation'],'rv_finding_source',format_func=lambda v:{'LLM Judge':'AI checks (LLM Judge)','Human':'Manual marking','Lead':'Lead calibration','Confirmed investigation':'Confirmed investigation — unavailable'}[v],on_change=layer_changed)
+  with source_col:select('Assessment Source',['LLM Judge','Human','Lead','Confirmed investigation'],'rv_finding_source',format_func=lambda v:{'LLM Judge':'AI checks (LLM Judge)','Human':'Manual marking','Lead':'Lead calibration','Confirmed investigation':'Confirmed investigation — unavailable'}[v],on_change=layer_changed)
  if len(dates)!=2:st.info('Select both a start date and an end date.');return None
  cohort,ev=m.select_data(u,e,dates,version,phase,agent)
- if not ops:topic=select('Topic',['All',*sorted(cohort.topic.unique())],'rv_topic')
+ if not ops:
+  with topic_col:topic=select('Topic',['All',*sorted(cohort.topic.unique())],'rv_topic')
  else:topic=st.session_state.get('rv_topic','All')
  if not ops:
-  with st.expander('More Filters',expanded=False):
-   select('AI Function',['All',*sorted(u.loc[u.criteria_version.eq(version)].agent.unique())],'rv_agent',help=control('Function'))
-   outcome=select('How the question was handled',['All',*r.OUTCOMES],'rv_outcome')
+  with more_col:
+   with st.popover('More Filters',width='stretch'):
+    select('AI Function',['All',*sorted(u.loc[u.criteria_version.eq(version)].agent.unique())],'rv_agent',help=control('Function'))
+    outcome=select('How the question was handled',['All',*r.OUTCOMES],'rv_outcome')
  if ops:
-  with st.expander('More Filters',expanded=False):
-   if failure:select('Time granularity',['Day','Week','Month'],'rv_grain')
-   topic=select('Topic',['All',*sorted(cohort.topic.unique())],'rv_topic')
-   dimension=select('Evaluation measure',['All',*r.criteria_for(agent)],'rv_dimension')
+  with more_col:
+   with st.popover('More Filters',width='stretch'):
+    if failure:select('Time granularity',['Day','Week','Month'],'rv_grain')
+    topic=select('Topic',['All',*sorted(cohort.topic.unique())],'rv_topic')
+    dimension=select('Evaluation measure',['All',*r.criteria_for(agent)],'rv_dimension')
  if topic!='All':cohort=cohort.loc[cohort.topic.eq(topic)]
  if not ops and outcome!='All':cohort=cohort.loc[cohort['Reporting outcome'].eq(outcome)]
  ev=ev.loc[ev.unit_id.isin(cohort.unit_id)]
@@ -173,7 +178,7 @@ def operations(ui,tables,legacy):
  restore()
  view=st.segmented_control('Operations view',['Evaluation performance','Failure investigation','Service operations'],default=st.session_state.get('rv_ops_view','Evaluation performance'),key='rv_ops_view') or 'Evaluation performance'
  if view=='Service operations':
-  bounds=legacy._available_date_bounds(tables);a,b,c=st.columns([3,2,2],vertical_alignment='bottom')
+  bounds=legacy._available_date_bounds(tables);a,b,c=st.columns([4.3,2,1.25],vertical_alignment='bottom')
   with a:dates=st.date_input('Reporting dates (source UTC)',value=bounds,min_value=bounds[0],max_value=bounds[1],key='service_dates',help=control('Dates'))
   with b:grain=st.selectbox('Time granularity',['Day','Week','Month'],index=1,key='service_grain',help=control('Granularity'))
   with c:st.button('Clear filters',on_click=lambda:st.session_state.update(service_dates=bounds,service_grain='Week'),width='stretch')

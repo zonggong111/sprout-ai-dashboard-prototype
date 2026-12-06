@@ -137,7 +137,7 @@ def text(key):
  id=ALIASES.get(key,key);row=find(id)
  return EXPLANATIONS.get(row['Visual ID'] if row else id)
 
-CONTROL_TITLES={'Dates':'Reporting dates (source UTC)','Granularity':'Time granularity','Function':'AI Function','Measure':'Evaluation measure','Outcome':'How the question was handled','Feature metric':'Measure','Trend metric':'Trend metric','Grouping':'Feature grouping','Example dataset':'Example dataset','Stage':'Test / service stage','Target':'Evaluation target','Dictionary':'Metric or visual','Log signal':'Content-check signal','Compare dates':'Comparison reporting dates','Pillar':'Content pillar'}
+CONTROL_TITLES={'Dates':'Reporting dates (source UTC)','Granularity':'Time granularity','Function':'AI Function','Measure':'Evaluation measure','Outcome':'How the question was handled','Finding source':'Assessment Source','Feature metric':'Measure','Trend metric':'Trend metric','Grouping':'Feature grouping','Example dataset':'Example dataset','Stage':'Test / service stage','Target':'Evaluation target','Dictionary':'Metric or visual','Log signal':'Content-check signal','Compare dates':'Comparison reporting dates','Pillar':'Content pillar'}
 def control(key):
  explanation=text(key)
  return '**'+CONTROL_TITLES.get(key,key)+'**\n\n'+explanation if explanation else None

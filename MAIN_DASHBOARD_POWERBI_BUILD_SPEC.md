@@ -113,6 +113,8 @@ The combined Failure Investigation page contains four charts, three summary card
 
 The collapsed **More Filters** area maps to a Power BI button and bookmarks controlling slicer visibility through the Selection Pane. Primary slicers remain directly visible; the clear bookmark resets hidden slicers too. The native Streamlit calendar inherits browser locale; the deployed numeric date format is locale neutral, while English calendar labels require an English browser preference.
 
+Each Main report view uses one compact toolbar row for its relevant date, time-grain, topic, function or assessment-source slicers, followed by the More Filters button where secondary filters exist and a Clear Filters button. The Streamlit popover is a presentation analogue of a Power BI bookmark-controlled slicer panel; slicer values persist when that panel closes.
+
 AI Open-to-Send Conversion is distinct users with a later recorded Send click divided by eligible distinct users who opened AI after a portal visit in the same ordered session. In the synthetic fixture it is 38/44 = 86.4%; the 80% reference is a proposed target pending approval. This is distinct from session-based Entry-to-Send Rate and does not establish successful message submission.
 
 For primary answerability outcomes, explicit Partly answered and Other / undetermined source tags map to **Unclassified — Pending Review**. The source tags are retained at case level. This yields one outcome per question-response pair while preserving the four requested business categories as provisional. The partial-answer decision rule requires approval before any unclassified case can be assigned to Answered or an unanswered category.
