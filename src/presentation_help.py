@@ -1,5 +1,6 @@
 """Business explanations, separate from the unchanged technical metric dictionary."""
 import hashlib
+import re
 import streamlit as st
 
 EXPLANATIONS={
@@ -86,6 +87,14 @@ EXPLANATIONS={
 'AA-E01':"This lists question-and-response pairs linked to the selected outcome, safety trigger or possible information gap. It helps verify how each example was handled while keeping conversation and pair counts distinct. Open a case to read the complete text and inspect independent signals; these are synthetic examples.",
 'FI-E01':"This lists failed questions linked to the selected function, measure, source and issue category. It helps users inspect the response alongside independent AI, Human and Lead findings. Open a case for full text; agreement between reviewers does not automatically confirm a root cause.",
 }
+# KPI popovers keep the definition and the most important qualifier in two sentences.
+# Full calculation and validation detail remains in the Metric Dictionary.
+for _key,_explanation in list(EXPLANATIONS.items()):
+ if re.fullmatch(r'[A-Z]+-K\d\d',_key):
+  _sentences=re.split(r'(?<=[.!?])\s+(?=[A-Z])',_explanation)
+  if len(_sentences)>2:EXPLANATIONS[_key]=_sentences[0]+' '+_sentences[-1]
+EXPLANATIONS['PF-K06']='Positive rating rate is positive ratings divided by positive plus negative ratings; general feedback is excluded. The 90% internal target is proposed and awaits approval.'
+
 CONTROLS={
 'Dates':"Choose any start and end date within the available example calendar. Relevant dated records respond to this range; undated historical question groups keep their stated coverage. Dates use the source's UTC calendar.",
 'Granularity':"Choose Day, Week or Month to group the selected reporting period. Counts are recalculated within each period, and evaluation rates use the passed and valid checks in that period. Missing results are not treated as zero performance.",
