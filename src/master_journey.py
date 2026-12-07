@@ -5,6 +5,15 @@ import plotly.graph_objects as go
 import streamlit as st
 from src import portal_model as p
 
+FUNNEL_DESIGN_TARGET=.8
+
+def funnel_target_assessment(opened,questions,target=FUNNEL_DESIGN_TARGET):
+ if opened is None or questions is None or opened<=0:
+  return {'rate':None,'status':'Data Unavailable','difference':None,'color':'#667085'}
+ rate=questions/opened;difference=(rate-target)*100
+ return {'rate':rate,'status':'Target Achieved' if rate>=target else 'Below Target',
+         'difference':difference,'color':'#147D64' if rate>=target else '#B42328'}
+
 def render(ui,tables,dates,grain,legacy):
  events,q,daily=ui.filtered(tables,dates);events=p.prepare(events);funnel,sessions=p.ordered_journey(events)
  if sessions is None:st.info('Journey requires dated user/session-linked entry and question events.');return
@@ -20,10 +29,15 @@ def render(ui,tables,dates,grain,legacy):
  with a:
   fig=go.Figure(go.Funnel(y=funnel.Stage,x=funnel.Users,textinfo='value+percent initial',marker_color=ui.COLOURS))
   fig.update_yaxes(tickmode='array',tickvals=funnel.Stage,ticktext=['Portal Visitors','Users Who Opened<br>iSprout AI','Users Who Sent at<br>Least One Message'])
-  opened=int(funnel.Users.iloc[1]);sent_users=int(funnel.Users.iloc[2]);rate=sent_users/opened if opened else None
-  annotation=f'Open-to-Question Conversion: {rate:.1%} ({sent_users}/{opened})<br><span style="color:#B45309">Proposed target: 80% — approval pending</span>' if rate is not None else 'Open-to-Question Conversion: N/A<br><span style="color:#B45309">Proposed target: 80% — approval pending</span>'
-  fig.add_annotation(x=.285,y=-.2,xref='paper',yref='paper',xanchor='center',yanchor='top',text=annotation,showarrow=False,align='center',font=dict(size=11,color='#253746'))
-  ui.chart('User Journey to iSprout AI',fig,height=220,key='funnel',plot_margin=dict(l=8,r=12,t=8,b=67))
+  opened=int(funnel.Users.iloc[1]);sent_users=int(funnel.Users.iloc[2]);assessment=funnel_target_assessment(opened,sent_users)
+  rate='N/A' if assessment['rate'] is None else f"{assessment['rate']:.1%}"
+  difference='N/A' if assessment['difference'] is None else f"{assessment['difference']:+.1f} pp"
+  annotation=f'Open-to-Question<br>Conversion: {rate}<br>Target: {FUNNEL_DESIGN_TARGET:.0%}<br>{assessment["status"]}<br>{difference}'
+  color=assessment['color']
+  fig.add_shape(type='line',xref='paper',yref='paper',x0=1.02,x1=1.02,y0=.17,y1=.5,line=dict(color=color,width=2))
+  for y in (.17,.5):fig.add_shape(type='line',xref='paper',yref='paper',x0=.99,x1=1.06,y0=y,y1=y,line=dict(color=color,width=2))
+  fig.add_annotation(x=1.09,y=.335,xref='paper',yref='paper',xanchor='left',yanchor='middle',text=annotation,showarrow=False,align='left',font=dict(size=11,color=color))
+  ui.chart('User Journey to iSprout AI',fig,height=220,key='funnel',plot_margin=dict(l=8,r=112,t=8,b=12))
  with b:
   routes=sessions.groupby('Entry route').agg(Entries=('Session','size'),Sends=('Send after entry','sum')).reset_index()
   fig=go.Figure()
@@ -50,5 +64,5 @@ def render(ui,tables,dates,grain,legacy):
  with b:
   intensity=ui.x.conversation_intensity(q)
   ui.chart('Conversation Depth',px.bar(intensity,x='intensity',y='conversations',text='conversations',color_discrete_sequence=ui.COLOURS),height=165,key='intensity')
- st.caption('Funnel percentages are cumulative from Portal Visitors; the orange 80% target applies only to Open-to-Question Conversion (38/44 in the full example). Question counts use recorded user-message events, not confirmed delivery; a session may contain several questions. Backend conversations are a separate population.')
+ st.caption('Funnel stage percentages are cumulative from Portal Visitors. Question counts use recorded user-message events, not confirmed delivery; a session may contain several questions. Backend conversations are a separate population.')
  st.session_state.journey_summary=pd.DataFrame([{'Measure':'Ordered entry-to-question sessions','Value':ui.fraction(sent,entries),'Population':route},{'Measure':'Recorded question events','Value':len(messages),'Population':route},{'Measure':'Backend questions','Value':len(q),'Population':'Separate backend logs'}])

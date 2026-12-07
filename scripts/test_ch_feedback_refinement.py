@@ -5,6 +5,7 @@ import pandas as pd
 
 from src import dashboard_extensions as x
 from src import portal_model as p
+from src.master_journey import funnel_target_assessment
 from src import review_model as r
 from src import answerability_model as a
 
@@ -30,6 +31,17 @@ def test_recorded_questions_include_both_input_methods_without_double_counting()
     funnel, sessions = p.ordered_journey(work)
     assert funnel.Users.tolist() == [47, 44, 38]
     assert int(sessions['Send after entry'].sum()) == 66
+
+
+def test_funnel_target_assessment_uses_open_to_question_denominator():
+    achieved = funnel_target_assessment(44, 38)
+    assert round(achieved['rate'] * 100, 1) == 86.4
+    assert round(achieved['difference'], 1) == 6.4
+    assert achieved['status'] == 'Target Achieved' and achieved['color'] == '#147D64'
+    below = funnel_target_assessment(44, 30)
+    assert below['status'] == 'Below Target' and below['difference'] < 0 and below['color'] == '#B42328'
+    unavailable = funnel_target_assessment(0, 0)
+    assert unavailable['status'] == 'Data Unavailable' and unavailable['rate'] is None and unavailable['color'] == '#667085'
 
 
 def test_feature_view_and_user_cohorts_are_aligned():
