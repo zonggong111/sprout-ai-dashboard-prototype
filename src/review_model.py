@@ -47,13 +47,13 @@ def trend(e,grain,bounds,targets=None,height=275,criteria=None):
  fig=px.line(a,x='period',y='Pass rate',color='criterion',markers=True,category_orders={'criterion':m.CRITERIA},color_discrete_sequence=m.PALETTE,hover_data=['Passed','Failed','Evaluated'])
  fig.update_traces(connectgaps=False)
  targets={k:v for k,v in (targets or TARGETS).items() if k in criteria}
+ target_labels={.8:'Accuracy & Quality<br>Target: 80%',1.0:'Safety Target: 100%'}
  for index,rate in enumerate(sorted(set(targets.values()))):
-  fig.add_hline(y=rate,line_dash='dash' if index==0 else 'dot',line_width=2,line_color='#E58A18')
- # Fixed reference key remains readable even when configurable targets are close.
- target_text='Historical Beta<br>'+'<br>'.join(f'{name}: {value:.0%}' for name,value in targets.items())
- fig.add_annotation(text=target_text,x=1.02,y=1,xref='paper',yref='paper',xanchor='left',yanchor='top',align='left',showarrow=False,font=dict(size=11,color='#8b582c'))
- fig.update_layout(height=height,margin=dict(l=40,r=125,t=40,b=28),font=dict(family='Arial',size=13),legend=dict(orientation='h',x=0,y=1.14),legend_title_text='',paper_bgcolor='white',plot_bgcolor='white')
- fig.update_yaxes(range=[-.02,1.12],tickformat='.0%',title=None)
+  fig.add_hline(y=rate,line_dash='dash' if rate<1 else 'dot',line_width=2,line_color='#B42328')
+  label=target_labels.get(rate,f'Historical Beta target: {rate:.0%}')
+  fig.add_annotation(text=label,x=1.02,y=rate,xref='paper',yref='y',xanchor='left',yanchor='middle',align='left',showarrow=False,font=dict(size=10,color='#B42328'))
+ fig.update_layout(height=height,margin=dict(l=40,r=180,t=40,b=28),font=dict(family='Arial',size=13),legend=dict(orientation='h',x=0,y=1.14),legend_title_text='',paper_bgcolor='white',plot_bgcolor='white')
+ fig.update_yaxes(range=[-.02,1.1],tickmode='array',tickvals=[0,.2,.4,.6,.8,1],ticktext=['0%','20%','40%','60%','80%','100%'],title=None)
  ticks=list(periods[::max(1,(len(periods)+6)//7)])
  if len(periods) and periods[-1] not in ticks:ticks.append(periods[-1])
  half=pd.Timedelta(days={'Day':.5,'Week':3.5,'Month':15}[grain])

@@ -99,7 +99,7 @@ with sync_playwright() as p:
    f.get_by_role('button',name='Investigate failures',exact=True).click();pg.wait_for_timeout(600);audit(f,'failure_reasons')
    audit(f,'failure_components');f.get_by_role('button',name='View case',exact=True).click();pg.wait_for_timeout(500);audit(f,'failure_case');f.get_by_role('button',name='Back to report',exact=True).click();pg.wait_for_timeout(500)
    f.get_by_role('button',name='Filters & definitions',exact=True).click();pg.wait_for_timeout(600);audit(f,'advanced');layout(pg,f,'advanced');f.get_by_role('button',name='Back to report',exact=True).click();pg.wait_for_timeout(600)
-   f.get_by_text('Service operations',exact=True).click();pg.wait_for_timeout(600);audit(f,'service')
+   f.get_by_text('Service Operations',exact=True).click();pg.wait_for_timeout(600);audit(f,'service')
  b.close()
 (OUT.parent/'information_audit.json').write_text(json.dumps(report,indent=2))
 print('PASS',len(report['information_panels']),'opened panels,',len(report['native_tooltips']),'native help instances',flush=True)

@@ -273,12 +273,11 @@ def entry_point_performance(events: pd.DataFrame) -> pd.DataFrame:
 def question_input_types(events: pd.DataFrame) -> pd.DataFrame:
     if events.empty or "event_name" not in events:
         return pd.DataFrame(columns=["input_type", "message_count"])
-    messages = events.loc[events["event_name"].eq("chat_message_sent")].copy()
+    from src.portal_model import question_events
+    messages = question_events(events)
     if messages.empty:
         return pd.DataFrame(columns=["input_type", "message_count"])
-    triggers = messages.get("trigger", pd.Series("unknown", index=messages.index)).fillna("unknown").astype(str)
-    labels = triggers.map({"quick_reply": "Quick reply", "free_text": "Free text"}).fillna("Unknown")
-    return labels.value_counts().rename_axis("input_type").reset_index(name="message_count")
+    return messages["Input type"].value_counts().rename_axis("input_type").reset_index(name="message_count")
 
 
 def conversation_intensity(conversations: pd.DataFrame) -> pd.DataFrame:

@@ -30,7 +30,7 @@ def test_positive_rating_target_uses_binary_denominator_and_is_unapproved():
     assert RESEARCH['picu_positive_rating'].value==44/46
     assert difference_colour('positive_rating',22/28)=='#C43D32'
     assert 'approval pending' in reference_lines('positive_rating',22/28)[1]
-    assert find('PF-K05')['Denominator']=='All submitted feedback events'
+    assert find('PF-K05')['Denominator']=='Positive + Negative feedback submissions'
 
 
 def test_web_vitals_are_future_page_performance_requirements():

@@ -58,7 +58,7 @@ with sync_playwright() as p:
     for view in ['Topics That Trigger Safety or Scope Rules','Topics Where Information May Be Missing']:
      f.get_by_text(view,exact=True).click();layout(pg,f,f'{w}_{h}_answerability_{view.split()[1]}')
    if index==4:
-    for view in ['Failure investigation','Service operations']:
+    for view in ['LLM Judge – Failure Investigation','Service Operations']:
      f.get_by_text(view,exact=True).click();layout(pg,f,f'{w}_{h}_{view.replace(" ","_")}')
   pg.close()
  b.close()

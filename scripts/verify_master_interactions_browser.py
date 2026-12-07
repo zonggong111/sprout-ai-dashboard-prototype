@@ -82,12 +82,12 @@ with sync_playwright() as p:
  f=nav(pg,1);old=f.get_by_test_id('stMetricValue').nth(4).inner_text()
  assert f.get_by_role('combobox',name='Activity measure').count()==0
  traces=f.locator('.st-key-visual_activity .js-plotly-plot').evaluate('e=>e.data.map(t=>t.name)')
- assert set(traces)=={'Chat Entry Sessions','Send Button Clicks'},traces
+ assert set(traces)=={'Chat Entry Sessions','Questions Asked'},traces
  for grain in ['Day','Month','Week']:
   choose(f,'Time granularity',grain);pg.wait_for_timeout(450)
   traces=f.locator('.st-key-visual_activity .js-plotly-plot').evaluate('e=>e.data.map(t=>t.name)')
-  assert set(traces)=={'Chat Entry Sessions','Send Button Clicks'},(grain,traces)
- passed('Dual-line iSprout activity shows entries and Send clicks together')
+  assert set(traces)=={'Chat Entry Sessions','Questions Asked'},(grain,traces)
+ passed('Dual-line iSprout activity shows entries and questions together')
  f.locator('.st-key-visual_routes .barlayer .point').last.click(force=True);pg.wait_for_timeout(800)
  expect(f.get_by_test_id('stMetricValue').first).not_to_have_text('91')
  assert f.get_by_test_id('stMetricValue').nth(4).inner_text()==old
@@ -152,7 +152,7 @@ with sync_playwright() as p:
   if layer.startswith('Confirmed'):expect(f.get_by_test_id('stMetricValue')).to_have_text(['N/A','N/A','N/A'])
  layout(pg,f,'confirmed_source_unavailable');passed('Judge/Human/Lead separated; absent confirmed investigation is N/A, not zero')
  f.get_by_role('button',name='Clear filters',exact=True).click();pg.wait_for_timeout(700)
- f.get_by_text('Evaluation performance',exact=True).click();pg.wait_for_timeout(700)
+ f.get_by_text('LLM Judge – Evaluation Performance',exact=True).click();pg.wait_for_timeout(700)
  f.get_by_role('button',name='Filters & definitions',exact=True).click();pg.wait_for_timeout(700)
  choose(f,'Example dataset','Longer synthetic trend examples');f.get_by_role('button',name='Back to report',exact=True).click();pg.wait_for_timeout(800)
  expect(f.get_by_test_id('stMetricValue').first).not_to_have_text('72')

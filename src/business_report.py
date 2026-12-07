@@ -69,7 +69,7 @@ def selection(key,target,axis='y'):
         if axis=='customdata' and isinstance(value,(list,tuple)):value=value[0]
         if value is not None:st.session_state[target]=value
 
-def chart(title,figure,width=440,height=225,key=None,target=None,axis='y',help_id=None,container=True,x_unit=None,plot_margin=None):
+def chart(title,figure,width=440,height=225,key=None,target=None,axis='y',help_id=None,container=True,x_unit=None,y_unit=None,plot_margin=None):
     def render_chart():
         from src.ga_assessment import help_text
         from src.presentation_help import title as info_title
@@ -85,6 +85,7 @@ def chart(title,figure,width=440,height=225,key=None,target=None,axis='y',help_i
         figure.update_xaxes(title=None,automargin=True,gridcolor='#e9edef',tickfont_size=11)
         if x_unit:figure.update_xaxes(title_text=x_unit,title_font_size=11)
         figure.update_yaxes(title=None,automargin=True,gridcolor='#e9edef',tickfont_size=11)
+        if y_unit:figure.update_yaxes(title_text=y_unit,title_font_size=11)
         config=dict(displayModeBar=False,responsive=True,scrollZoom=False,doubleClick=False)
         if target:
             widget=f'plot_{key}_{st.session_state.get("report_epoch",0)}'
@@ -297,7 +298,7 @@ def feedback(tables,dates):
     positive=int(types.eq('positive').sum())
     rated=positive+negative
     positive_rate=positive/rated if rated else None
-    metrics([('Feedback submissions',total,'GA submission population.'),('Positive',positive,'GA ratings.'),('Negative',negative,'GA ratings.'),('General',int(types.eq('general').sum()),'GA ratings.'),('Negative submission share',fraction(negative,total),'Negative / all GA submissions, including general feedback.'),('Positive rating rate',fraction(positive,rated),'Positive / (positive + negative) ratings. General feedback is excluded. The 90% value is a proposed internal target, pending confirmation.')],references={5:('positive_rating',positive_rate)})
+    metrics([('Feedback submissions',total,'GA submission population.'),('Positive',positive,'GA ratings.'),('Negative',negative,'GA ratings.'),('General',int(types.eq('general').sum()),'GA feedback without a positive or negative rating.'),('Negative Rating Rate',fraction(negative,rated),'Negative / (positive + negative) ratings. General feedback is excluded; business approval pending.'),('Positive Rating Rate',fraction(positive,rated),'Positive / (positive + negative) ratings. General feedback is excluded. The 90% value is a proposed internal target, pending confirmation.')],references={5:('positive_rating',positive_rate)})
     st.session_state.feedback_binary_context={'positive':positive,'negative':negative,'total':total}
 
     cases,bridge=main_feedback(tables,dates);reason=st.session_state.get('m_reason','All')
@@ -319,7 +320,7 @@ def feedback(tables,dates):
         if reason!='All':linked=linked.loc[linked.feedback_reason.eq(reason)]
         table=linked.pivot_table(index='question_category',columns='feedback_reason',values='feedback_id',aggfunc='nunique',fill_value=0)
         matrix('Topic × feedback reason',table,height=210,compact=True,target='m_feedback_topic',top_margin=45,column_labels={'Hard to understand':'Understand.','Missing details':'Missing<br>details','Not relevant':'Relevance','Slow or not working':'Speed /<br>function','Something else':'Other','Wrong information':'Incorrect<br>info.'})
-    st.caption(f'Backend: {cases.feedback_id.nunique()} negative cases; reasons overlap. GA totals are independent. Review/action status: pending source field. Reason: {reason}. Topic: {feedback_topic}. Binary negative rating rate (excludes general): {fraction(negative,positive+negative)}.')
+    st.caption(f'Backend: {cases.feedback_id.nunique()} negative cases; reasons overlap. GA rating totals are independent. Review/action status: pending source field. Reason: {reason}. Topic: {feedback_topic}.')
     data=eligible.rename(columns={'feedback_id':'Case ID','user_query':'Parent Question','ai_response':'AI Response','question_category':'Topic'})
     evidence(data,['Case ID','Parent Question','AI Response','Feedback reasons','Topic'],'Case ID',height=190)
 

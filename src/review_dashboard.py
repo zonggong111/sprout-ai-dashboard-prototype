@@ -10,6 +10,9 @@ from src import ga_assessment as ga
 from src.presentation_help import title as info_title,control
 
 CONTROL_KEYS=['rv_dates','rv_grain','rv_agent','rv_version','rv_phase','rv_topic','rv_outcome','rv_reason','rv_dimension','rv_ops_view','rv_answer_view','rv_failure_view','rv_performance_view','rv_finding_source']
+EVALUATION_VIEW='LLM Judge – Evaluation Performance'
+FAILURE_VIEW='LLM Judge – Failure Investigation'
+SERVICE_VIEW='Service Operations'
 
 def open_view(ui,kind,payload=None):
  remember()
@@ -50,7 +53,7 @@ def filters(ops=False):
   st.session_state.rv_source_context=context
  if 'rv_dates' not in st.session_state:st.session_state.rv_dates=default
  earliest=u.service_date.min().date();latest=max(u.service_date.max(),e.evaluation_date.max()).date()
- failure=ops and st.session_state.get('rv_ops_view')=='Failure investigation'
+ failure=ops and st.session_state.get('rv_ops_view')==FAILURE_VIEW
  if failure:date_col,agent_col,source_col,more_col,clear_col=st.columns([3.3,2.1,2.7,1.2,1.2],vertical_alignment='bottom')
  elif ops:date_col,grain_col,agent_col,more_col,clear_col=st.columns([3.5,2,2.2,1.2,1.2],vertical_alignment='bottom')
  else:date_col,topic_col,more_col,clear_col=st.columns([4.2,3.2,1.25,1.25],vertical_alignment='bottom')
@@ -90,7 +93,7 @@ def filters(ops=False):
  if not ops and outcome!='All':cohort=cohort.loc[cohort['Reporting outcome'].eq(outcome)]
  ev=ev.loc[ev.unit_id.isin(cohort.unit_id)]
  if ops and dimension!='All':ev=ev.loc[ev.criterion.eq(dimension)]
- layer=st.session_state.get('rv_finding_source','LLM Judge') if ops and st.session_state.get('rv_ops_view')=='Failure investigation' else 'LLM Judge'
+ layer=st.session_state.get('rv_finding_source','LLM Judge') if ops and st.session_state.get('rv_ops_view')==FAILURE_VIEW else 'LLM Judge'
  ev=ev.loc[ev.source.eq(layer)]
  remember()
  return cohort,ev,tuple(dates),grain
@@ -176,8 +179,10 @@ def performance_table(u,e):
 
 def operations(ui,tables,legacy):
  restore()
- view=st.segmented_control('Operations view',['Evaluation performance','Failure investigation','Service operations'],default=st.session_state.get('rv_ops_view','Evaluation performance'),key='rv_ops_view') or 'Evaluation performance'
- if view=='Service operations':
+ old_views={'Evaluation performance':EVALUATION_VIEW,'Failure investigation':FAILURE_VIEW,'Service operations':SERVICE_VIEW}
+ if st.session_state.get('rv_ops_view') in old_views:st.session_state.rv_ops_view=old_views[st.session_state.rv_ops_view]
+ view=st.segmented_control('Operations view',[EVALUATION_VIEW,FAILURE_VIEW,SERVICE_VIEW],default=st.session_state.get('rv_ops_view',EVALUATION_VIEW),key='rv_ops_view') or EVALUATION_VIEW
+ if view==SERVICE_VIEW:
   bounds=legacy._available_date_bounds(tables);a,b,c=st.columns([4.3,2,1.25],vertical_alignment='bottom')
   with a:dates=st.date_input('Reporting dates (source UTC)',value=bounds,min_value=bounds[0],max_value=bounds[1],key='service_dates',help=control('Dates'))
   with b:grain=st.selectbox('Time granularity',['Day','Week','Month'],index=1,key='service_grain',help=control('Granularity'))
@@ -189,10 +194,15 @@ def operations(ui,tables,legacy):
  if result is None:return
  u,e,dates,grain=result
  valid=e.loc[e.result.isin(['Pass','Fail'])];failed=valid.loc[valid.result.eq('Fail')];eligible=int(u.eligible.sum());evaluated=valid.unit_id.nunique()
- if view=='Evaluation performance':
-  ui.metrics([('Eligible question pairs',eligible,'Selected eligible question/response units.'),('Questions Assessed',evaluated,'Unique units with any valid automated Judge assessment; not criterion count.'),('Assessment coverage',ui.fraction(evaluated,eligible),'Assessed distinct questions / eligible question units.'),('Passed criterion checks',int(valid.result.eq('Pass').sum()),'Current valid criterion evaluations; one question may have several criteria.'),('Failed criterion checks',len(failed),'Current failed criterion evaluations; distinct from failed-question count.')])
+ if view==EVALUATION_VIEW:
   _,coverage_events=r.data();coverage_full=m.current(coverage_events,dates[1],st.session_state.rv_version).merge(u,on=['unit_id','agent'],validate='many_to_one');complete=r.coverage(u,coverage_full.loc[coverage_full.source.eq('LLM Judge')])
-  title(f'All Required Checks Completed: {complete["complete"]} of {complete["eligible"]} Questions')
+  question_group,check_group=st.columns([4,3])
+  with question_group:
+   st.caption('QUESTION-LEVEL ASSESSMENT COVERAGE')
+   ui.metrics([('Eligible Questions',eligible,'Selected eligible question-response pairs.'),('Questions Assessed',evaluated,'Distinct questions with at least one valid applicable Judge check.'),('Assessment Coverage',ui.fraction(evaluated,eligible),'Assessed questions / eligible questions.'),('All Required Checks Completed',ui.fraction(complete['complete'],eligible),'Questions with every required applicable check / eligible questions.')])
+  with check_group:
+   st.caption('CRITERION-LEVEL EVALUATION RESULTS')
+   ui.metrics([('Total Valid Criterion Checks',len(valid),'Applicable Pass or Fail criterion checks in the current selection.'),('Passed Criterion Checks',ui.fraction(int(valid.result.eq('Pass').sum()),len(valid)) if len(valid) else 'N/A','Passed / valid criterion checks.'),('Failed Criterion Checks',ui.fraction(len(failed),len(valid)) if len(valid) else 'N/A','Failed / valid criterion checks.')])
   a,b=st.columns([7,4])
   with a:
    title('AI Function Performance')
@@ -209,8 +219,8 @@ def operations(ui,tables,legacy):
   targets=st.session_state.get('review_targets',r.TARGETS)
   target_labels=', '.join(f'{name} {value:.0%}' for name,value in targets.items())
   _,all_events=r.data();full=m.current(all_events,dates[1],st.session_state.rv_version).merge(u,on=['unit_id','agent'],validate='many_to_one');coverage=r.coverage(u,full.loc[full.source.eq('LLM Judge')])
-  st.caption(f'{len(valid)} individual evaluation checks are available. Historical coverage still needs source validation. Orange lines show Beta targets; production approval is pending.')
-  a,b,c=st.columns([2,2,5]);a.button('Investigate failures',width='stretch',on_click=lambda:st.session_state.update(rv_ops_view='Failure investigation'));b.button('Compare periods',width='stretch',on_click=open_view,args=(ui,'comparison',dict(dates=dates,version=st.session_state.rv_version,agent=st.session_state.get('rv_agent','All'),topic=st.session_state.get('rv_topic','All'),criterion=st.session_state.get('rv_dimension','All'))));c.caption('Manual Quality Checks: KIV until Post-Ops requirements. LLM Judge is the AI-based response checker.')
+  st.caption('Question coverage uses eligible questions; check results use valid applicable criterion checks. Red lines show historical Beta targets; production approval is pending.')
+  a,b,c=st.columns([2,2,5]);a.button('Investigate failures',width='stretch',on_click=lambda:st.session_state.update(rv_ops_view=FAILURE_VIEW));b.button('Compare periods',width='stretch',on_click=open_view,args=(ui,'comparison',dict(dates=dates,version=st.session_state.rv_version,agent=st.session_state.get('rv_agent','All'),topic=st.session_state.get('rv_topic','All'),criterion=st.session_state.get('rv_dimension','All'))));c.caption('Manual Quality Checks: KIV until Post-Ops requirements. LLM Judge is the AI-based response checker.')
  else:
   reason=st.session_state.get('rv_reason','All');layer=st.session_state.get('rv_finding_source','LLM Judge');links=m.reasons(e,layer)
   if reason!='All':
@@ -224,22 +234,22 @@ def operations(ui,tables,legacy):
    reason_chart=ui.bars(links.head(6),'reason','Questions',ui.COLOURS[2])
    reason_chart.update_yaxes(ticktext=[aliases.get(str(v),str(v)) for v in links.head(6).sort_values('Questions').reason])
    reason_chart.update_xaxes(dtick=1,tickformat=',d')
-   ui.chart('Reasons for Failed Responses',reason_chart,height=135,key='review_failreasons',target='rv_reason',help_id='FI-V01')
+   ui.chart('Reasons for Failed Responses',reason_chart,height=120,key='review_failreasons',target='rv_reason',help_id='FI-V01')
   with b:
    topic_chart=ui.bars(ui.counts(scoped,'topic','Questions'),'topic','Questions');topic_chart.update_xaxes(dtick=1,tickformat=',d')
-   ui.chart('Topics Affected',topic_chart,height=135,key='review_failtopics',target='rv_topic',help_id='FI-V02')
+   ui.chart('Topics Affected',topic_chart,height=120,key='review_failtopics',target='rv_topic',help_id='FI-V02')
   a,b=st.columns(2)
   with a:
    function_chart=ui.bars(ui.counts(scoped,'agent','Questions'),'agent','Questions');function_chart.update_xaxes(dtick=1,tickformat=',d')
-   ui.chart('AI Functions Affected',function_chart,height=125,key='review_failagents',target='rv_agent',help_id='FI-V03')
+   ui.chart('AI Functions Affected',function_chart,height=145,key='review_failagents',target='rv_agent',help_id='FI-V03')
   with b:
    with st.container(border=True,key='visual_review_faildimensions'):
     title('Failure Rate by Evaluation Measure',help='FI-V04')
     dimensions=r.failure_dimensions(valid,selected).rename(columns={'Measure':'Evaluation Measure'})
-    st.dataframe(dimensions,height=125,width='stretch',hide_index=True)
+    st.dataframe(dimensions,height=145,width='stretch',hide_index=True)
   rate_scope='Overall failed checks / valid checks' if reason=='All' else 'Selected-category failed checks / all compatible valid checks'
   st.caption(f'{rate_scope}. Source: {layer}. Category: {reason}. Reasons may overlap; AI, Human and Lead findings remain separate. Confirmed investigations are unavailable without source evidence.')
-  cases(ui,scoped,e.loc[e.unit_id.isin(ids)],height=105)
+  cases(ui,scoped,e.loc[e.unit_id.isin(ids)],height=75)
 
  remember()
 
@@ -345,7 +355,7 @@ def detail(ui,payload):
   for col,criterion in zip(cols,m.CRITERIA):
    with col:targets[criterion]=st.number_input(criterion+' target (%) · provisional',min_value=0.,max_value=100.,value=float(targets[criterion]*100),step=1.,key='target_'+criterion,help=control('Target'))/100
   st.session_state.review_targets=targets
-  show_reasons=st.session_state.get('report_page')==4 and st.session_state.get('rv_ops_view')=='Failure investigation'
+  show_reasons=st.session_state.get('report_page')==4 and st.session_state.get('rv_ops_view')==FAILURE_VIEW
   if show_reasons:
    from src.beta_framework import config
    select('Failure category',['All',*config()['issues'],'Unclassified / not supplied'],'rv_reason',help=control('Failure category'))

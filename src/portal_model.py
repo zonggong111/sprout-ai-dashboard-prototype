@@ -63,9 +63,15 @@ def feature_table(w,metric,group='Business function',pages='All pages'):
  elif pages=='System/access only':w=w.loc[w['System page']]
  metric=METRIC_ALIASES.get(metric,metric);key=METRICS[metric][1];rows=[]
  for name,g in w.groupby(group,dropna=False):
-  s=stats(g);value=s[key];status='Recorded example activity'
+  s=stats(g);views=g.loc[g.event_name.eq('page_view')];viewers=set(views.user_id_anonymised.dropna())
+  aligned=g.loc[g.user_id_anonymised.isin(viewers)]
+  active=stats(aligned)['active_users'] if len(views) else None
+  duration=pd.to_numeric(aligned.get('engagement_time',pd.Series(dtype=float)),errors='coerce').sum(min_count=1)
+  aligned_values={'active_users':active,'views_per_active_user':s['page_views']/active if active else None,
+                  'engagement_per_active_user':duration/active if active and pd.notna(duration) else None}
+  value=aligned_values.get(key,s[key]);status='Recorded example activity'
   complete='page_view_coverage_complete' in g and g.page_view_coverage_complete.fillna(False).eq(True).all()
-  if key in ['page_views','views_per_active_user'] and not s['page_views'] and not complete:value=None;status='Page-view coverage unavailable'
+  if key in ['page_views','active_users','views_per_active_user','engagement_per_active_user'] and not s['page_views'] and not complete:value=None;status='Page-view coverage unavailable'
   if pd.isna(value):status='Required measure unavailable' if status=='Recorded example activity' else status
   if name=='Other / mapping pending':status+='; feature mapping pending'
   rows.append({'Feature':name,'Value':value,'Availability':status,'Original pages':', '.join(sorted(g['Original page name'].unique())),'Page type':'System/access' if g['System page'].all() else 'Business / mapping pending'})
@@ -93,21 +99,37 @@ def actions(w):
  work=work.loc[work['Action code'].isin(ACTION_LABELS)].copy();work['Action']=work['Action code'].map(ACTION_LABELS)
  return work
 
+def question_events(w):
+ """Recorded user-message events; delivery and production message IDs await validation."""
+ if 'event_name' not in w:return w.iloc[:0].copy()
+ mask=w.event_name.eq('chat_message_sent')
+ if 'chat_message_event_flag' in w:mask &= w.chat_message_event_flag.astype(str).str.lower().eq('true')
+ messages=w.loc[mask].copy()
+ if messages.empty:return messages
+ if 'trigger' in messages:
+  messages['Input type']=messages.trigger.map({'quick_reply':'Quick Reply','free_text':'Free Text'}).fillna('Unknown')
+ else:messages['Input type']='Unknown'
+ if 'message_id' in messages and messages.message_id.notna().all():keys=['message_id']
+ else:keys=[field for field in ['user_id_anonymised','session_id','event_timestamp','trigger'] if field in messages]
+ if keys:messages=messages.drop_duplicates(subset=keys,keep='first')
+ return messages
+
 def ordered_journey(w):
  required={'user_id_anonymised','session_id','event_timestamp','chat_entry_event_flag','chat_message_event_flag'}
  if not required.issubset(w):return None,None
  work=w.dropna(subset=['user_id_anonymised','session_id']).copy();work['time']=pd.to_datetime(work.event_timestamp,utc=True,errors='coerce');work=work.loc[work.time.notna()]
+ question_ids=set(question_events(work).index)
  portal_mask=work.event_name.eq('page_view')&~work.chat_entry_event_flag.astype(str).str.lower().eq('true')
  portal_users=set(work.loc[portal_mask,'user_id_anonymised']);opened=set();sent=set();sessions=[]
  for (user,session),g in work.groupby(['user_id_anonymised','session_id']):
   g=g.sort_values('time');entries=g.loc[g.chat_entry_event_flag.astype(str).str.lower().eq('true')]
   if entries.empty:continue
-  first=entries.iloc[0];messages=g.loc[g.chat_message_event_flag.astype(str).str.lower().eq('true')&g.time.gt(first.time)]
+  first=entries.iloc[0];messages=g.loc[g.index.isin(question_ids)&g.time.gt(first.time)]
   entry={'User':user,'Session':session,'Entry route':first.entry_point,'Send after entry':not messages.empty};sessions.append(entry)
   views=g.loc[g.event_name.eq('page_view')&~g.chat_entry_event_flag.astype(str).str.lower().eq('true')&g.time.lt(first.time)]
   if not views.empty:
    opened.add(user)
    if not messages.empty:sent.add(user)
  rows=pd.DataFrame(sessions,columns=['User','Session','Entry route','Send after entry'])
- funnel=pd.DataFrame({'Stage':['Portal visitors','AI opened after a page visit','Send event after AI entry'],'Users':[len(portal_users),len(opened),len(sent)]})
+ funnel=pd.DataFrame({'Stage':['Portal Visitors','Users Who Opened iSprout AI','Users Who Sent at Least One Message'],'Users':[len(portal_users),len(opened),len(sent)]})
  return funnel,rows

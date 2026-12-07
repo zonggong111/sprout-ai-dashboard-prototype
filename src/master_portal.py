@@ -39,7 +39,12 @@ def render(ui,tables,dates,grain):
    if st.session_state.get('feature_metric') in p.METRIC_ALIASES:st.session_state.feature_metric=p.METRIC_ALIASES[st.session_state.feature_metric]
    metric=st.selectbox('Measure',list(p.METRICS),key='feature_metric',help=control('Feature metric'))
    top=p.feature_table(w,metric,group,st.session_state.get('portal_feature_saved',{}).get('pages','All pages')).head(8)
-   ui.chart('Portal Feature Usage · '+metric,ui.bars(top,'Feature','Value'),height=155,key='features',target='m_feature',help_id={'Page Views':'PR-F01','Active Users':'PR-F02','Average Views per Active User':'PR-F03','Average Engagement Time per Active User':'PR-F04'}[metric],container=False,x_unit=p.METRICS[metric][0],plot_margin=dict(l=8,r=35,t=8,b=32))
+   figure=ui.bars(top,'Feature','Value')
+   precision=0 if metric in ('Page Views','Active Users') else 2 if metric=='Average Views per Active User' else 1
+   suffix=' s' if metric=='Average Engagement Time per Active User' else ''
+   figure.update_traces(texttemplate=f'%{{x:,.{precision}f}}{suffix}',hovertemplate=f'%{{y}}<br>{metric}: %{{x:,.{precision}f}}{suffix}<extra></extra>')
+   figure.update_xaxes(tickformat=',d' if precision==0 else f',.{precision}f')
+   ui.chart('Portal Feature Usage · '+metric,figure,height=155,key='features',target='m_feature',help_id={'Page Views':'PR-F01','Active Users':'PR-F02','Average Views per Active User':'PR-F03','Average Engagement Time per Active User':'PR-F04'}[metric],container=False,x_unit=p.METRICS[metric][0],plot_margin=dict(l=8,r=35,t=8,b=32))
  with c:
   resources=w.loc[w.event_name.eq('resource_card_click')]
   ui.chart('Resource clicks by content pillar',ui.bars(ui.counts(resources,'content_pillar'),'content_pillar','Count'),height=225,key='pillars',target='m_pillar')

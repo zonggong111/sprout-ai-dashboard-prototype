@@ -41,7 +41,8 @@ def test_weighted_calendar_trends_and_applicability():
     assert t.connectgaps is False
     for rate,counts in zip(t.y,t.customdata):
      if pd.notna(rate):assert rate==counts[0]/counts[2]
-   assert all(s.line.color=='#E58A18' for s in fig.layout.shapes)
+   assert all(s.line.color=='#B42328' for s in fig.layout.shapes)
+   assert list(fig.layout.yaxis.ticktext)==['0%','20%','40%','60%','80%','100%']
   table=r.period_targets(a,agent=agent)
   assert table.loc[~table.Measure.isin(r.criteria_for(agent)),'Status'].eq('Not applicable').all()
  assert list(r.trend(e,'Month',b).layout.xaxis.ticktext)==['Oct 2026']
