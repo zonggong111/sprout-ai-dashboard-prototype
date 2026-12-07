@@ -98,7 +98,7 @@ def filters(ops=False):
  remember()
  return cohort,ev,tuple(dates),grain
 
-def title(text,help=None):info_title(text,key=help or ('EP-K06' if text.startswith('All Required Checks Completed') else text))
+def title(text,help=None):info_title(text,key=help or ('EP-K06' if text.startswith('Complete Assessment Coverage') else text))
 
 def case_data(u,e):
  # Full case detail retains independent historical source assessments; no review KPI is inferred.
@@ -197,9 +197,10 @@ def operations(ui,tables,legacy):
  if view==EVALUATION_VIEW:
   _,coverage_events=r.data();coverage_full=m.current(coverage_events,dates[1],st.session_state.rv_version).merge(u,on=['unit_id','agent'],validate='many_to_one');complete=r.coverage(u,coverage_full.loc[coverage_full.source.eq('LLM Judge')])
   question_group,check_group=st.columns([4,3])
+  st.html('<style>[data-testid="stMetric"]{height:88px!important;min-height:88px!important;box-sizing:border-box}</style>')
   with question_group:
    st.caption('QUESTION-LEVEL ASSESSMENT COVERAGE')
-   ui.metrics([('Eligible Questions',eligible,'Selected eligible question-response pairs.'),('Questions Assessed',evaluated,'Distinct questions with at least one valid applicable Judge check.'),('Assessment Coverage',ui.fraction(evaluated,eligible),'Assessed questions / eligible questions.'),('All Required Checks Completed',ui.fraction(complete['complete'],eligible),'Questions with every required applicable check / eligible questions.')])
+   ui.metrics([('Eligible Questions',eligible,'Selected eligible question-response pairs.'),('Questions Assessed',evaluated,'Distinct questions with at least one valid applicable Judge check.'),('Assessment Coverage',ui.fraction(evaluated,eligible),'Assessed questions / eligible questions.'),('Complete Assessment Coverage',ui.fraction(complete['complete'],eligible),'Questions with every required applicable check / eligible questions.')])
   with check_group:
    st.caption('CRITERION-LEVEL EVALUATION RESULTS')
    ui.metrics([('Total Valid Criterion Checks',len(valid),'Applicable Pass or Fail criterion checks in the current selection.'),('Passed Criterion Checks',ui.fraction(int(valid.result.eq('Pass').sum()),len(valid)) if len(valid) else 'N/A','Passed / valid criterion checks.'),('Failed Criterion Checks',ui.fraction(len(failed),len(valid)) if len(valid) else 'N/A','Failed / valid criterion checks.')])

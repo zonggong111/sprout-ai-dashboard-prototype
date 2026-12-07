@@ -21,8 +21,8 @@ def render(ui,tables,dates,grain,legacy):
   fig=go.Figure(go.Funnel(y=funnel.Stage,x=funnel.Users,textinfo='value+percent initial',marker_color=ui.COLOURS))
   fig.update_yaxes(tickmode='array',tickvals=funnel.Stage,ticktext=['Portal Visitors','Users Who Opened<br>iSprout AI','Users Who Sent at<br>Least One Message'])
   opened=int(funnel.Users.iloc[1]);sent_users=int(funnel.Users.iloc[2]);rate=sent_users/opened if opened else None
-  annotation=f'AI Open → Question: {rate:.1%} ({sent_users}/{opened})<br><span style="color:#B45309">Proposed target: 80% — approval pending</span>' if rate is not None else 'AI Open → Question: N/A<br><span style="color:#B45309">Proposed target: 80% — approval pending</span>'
-  fig.add_annotation(x=0,y=-.2,xref='paper',yref='paper',xanchor='left',yanchor='top',text=annotation,showarrow=False,align='left',font=dict(size=11,color='#253746'))
+  annotation=f'Open-to-Question Conversion: {rate:.1%} ({sent_users}/{opened})<br><span style="color:#B45309">Proposed target: 80% — approval pending</span>' if rate is not None else 'Open-to-Question Conversion: N/A<br><span style="color:#B45309">Proposed target: 80% — approval pending</span>'
+  fig.add_annotation(x=.285,y=-.2,xref='paper',yref='paper',xanchor='center',yanchor='top',text=annotation,showarrow=False,align='center',font=dict(size=11,color='#253746'))
   ui.chart('User Journey to iSprout AI',fig,height=220,key='funnel',plot_margin=dict(l=8,r=12,t=8,b=67))
  with b:
   routes=sessions.groupby('Entry route').agg(Entries=('Session','size'),Sends=('Send after entry','sum')).reset_index()
@@ -50,5 +50,5 @@ def render(ui,tables,dates,grain,legacy):
  with b:
   intensity=ui.x.conversation_intensity(q)
   ui.chart('Conversation Depth',px.bar(intensity,x='intensity',y='conversations',text='conversations',color_discrete_sequence=ui.COLOURS),height=165,key='intensity')
- st.caption('Funnel percentages are cumulative from Portal Visitors; the orange 80% target applies only to AI Open → Question (38/44 in the full example). Question counts use recorded user-message events, not confirmed delivery; a session may contain several questions. Backend conversations are a separate population.')
+ st.caption('Funnel percentages are cumulative from Portal Visitors; the orange 80% target applies only to Open-to-Question Conversion (38/44 in the full example). Question counts use recorded user-message events, not confirmed delivery; a session may contain several questions. Backend conversations are a separate population.')
  st.session_state.journey_summary=pd.DataFrame([{'Measure':'Ordered entry-to-question sessions','Value':ui.fraction(sent,entries),'Population':route},{'Measure':'Recorded question events','Value':len(messages),'Population':route},{'Measure':'Backend questions','Value':len(q),'Population':'Separate backend logs'}])
