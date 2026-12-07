@@ -32,11 +32,18 @@ def render(ui,tables,dates,grain,legacy):
   opened=int(funnel.Users.iloc[1]);sent_users=int(funnel.Users.iloc[2]);assessment=funnel_target_assessment(opened,sent_users)
   rate='N/A' if assessment['rate'] is None else f"{assessment['rate']:.1%}"
   difference='N/A' if assessment['difference'] is None else f"{assessment['difference']:+.1f} pp"
-  annotation=f'Open-to-Question<br>Conversion: {rate}<br>Target: {FUNNEL_DESIGN_TARGET:.0%}<br>{assessment["status"]}<br>{difference}'
-  color=assessment['color']
-  fig.add_shape(type='line',xref='paper',yref='paper',x0=1.02,x1=1.02,y0=.17,y1=.5,line=dict(color=color,width=2))
-  for y in (.17,.5):fig.add_shape(type='line',xref='paper',yref='paper',x0=.99,x1=1.06,y0=y,y1=y,line=dict(color=color,width=2))
-  fig.add_annotation(x=1.09,y=.335,xref='paper',yref='paper',xanchor='left',yanchor='middle',text=annotation,showarrow=False,align='left',font=dict(size=11,color=color))
+  status=('✓ Target achieved' if assessment['status']=='Target Achieved' else
+          'Below target' if assessment['status']=='Below Target' else 'Data unavailable')
+  users=f'{sent_users} of {opened} users' if assessment['rate'] is not None else 'User count unavailable'
+  fig.add_shape(type='line',xref='paper',yref='paper',x0=.98,x1=1.055,y0=.335,y1=.335,line=dict(color='#98A2B3',width=1.2))
+  details=[('Users who ask<br>a question after<br>opening AI',.57,10,'#344054'),
+           (f'<b>{rate}</b>',.405,16,'#253746'),
+           (f'<b>Target: {FUNNEL_DESIGN_TARGET:.0%}</b>',.31,12,'#D97706'),
+           (f'{status}<br>({difference})',.18,10,assessment['color']),
+           (users,.055,9,'#667085')]
+  for label,y,size,color in details:
+   fig.add_annotation(x=1.075,y=y,xref='paper',yref='paper',xanchor='left',yanchor='middle',
+                      text=label,showarrow=False,align='left',font=dict(size=size,color=color))
   ui.chart('User Journey to iSprout AI',fig,height=220,key='funnel',plot_margin=dict(l=8,r=112,t=8,b=12))
  with b:
   routes=sessions.groupby('Entry route').agg(Entries=('Session','size'),Sends=('Send after entry','sum')).reset_index()
