@@ -98,7 +98,7 @@ def filters(ops=False):
  remember()
  return cohort,ev,tuple(dates),grain
 
-def title(text,help=None):info_title(text,key=help or ('EP-K06' if text.startswith('Complete Assessment Coverage') else text))
+def title(text,help=None):info_title(text,key=help or text)
 
 def case_data(u,e):
  # Full case detail retains independent historical source assessments; no review KPI is inferred.
@@ -199,17 +199,15 @@ def operations(ui,tables,legacy):
  result=filters(ops=True)
  if result is None:return
  u,e,dates,grain=result
- valid=e.loc[e.result.isin(['Pass','Fail'])];failed=valid.loc[valid.result.eq('Fail')];eligible=int(u.eligible.sum());evaluated=valid.unit_id.nunique()
+ valid=e.loc[e.result.isin(['Pass','Fail'])];failed=valid.loc[valid.result.eq('Fail')]
+ _,all_events=r.data()
+ judge_current=m.current(all_events,dates[1],st.session_state.rv_version)
+ judge_current=judge_current.loc[judge_current.unit_id.isin(u.unit_id)&judge_current.source.eq('LLM Judge')]
+ question_stats=r.question_level_metrics(u,judge_current)
+ assessed=question_stats['assessed'];question_failures=question_stats['failed']
+ st.html('<style>[data-testid="stMetric"]{height:88px!important;min-height:88px!important;box-sizing:border-box}</style>')
  if view==EVALUATION_VIEW:
-  _,coverage_events=r.data();coverage_full=m.current(coverage_events,dates[1],st.session_state.rv_version).merge(u,on=['unit_id','agent'],validate='many_to_one');complete=r.coverage(u,coverage_full.loc[coverage_full.source.eq('LLM Judge')])
-  question_group,check_group=st.columns([4,3])
-  st.html('<style>[data-testid="stMetric"]{height:88px!important;min-height:88px!important;box-sizing:border-box}</style>')
-  with question_group:
-   st.caption('QUESTION-LEVEL ASSESSMENT COVERAGE')
-   ui.metrics([('Eligible Questions',eligible,'Selected eligible question-response pairs.'),('Questions Assessed',evaluated,'Distinct questions with at least one valid applicable Judge check.'),('Assessment Coverage',ui.fraction(evaluated,eligible),'Assessed questions / eligible questions.'),('Complete Assessment Coverage',ui.fraction(complete['complete'],eligible),'Questions with every required applicable check / eligible questions.')])
-  with check_group:
-   st.caption('CRITERION-LEVEL EVALUATION RESULTS')
-   ui.metrics([('Total Valid Criterion Checks',len(valid),'Applicable Pass or Fail criterion checks in the current selection.'),('Passed Criterion Checks',ui.fraction(int(valid.result.eq('Pass').sum()),len(valid)) if len(valid) else 'N/A','Passed / valid criterion checks.'),('Failed Criterion Checks',ui.fraction(len(failed),len(valid)) if len(valid) else 'N/A','Failed / valid criterion checks.')])
+  ui.metrics([('Total Questions',question_stats['total'],'All selected question-response pairs, counted once per question ID.'),('Questions Assessed',assessed,'Questions with a valid LLM Judge Pass or Fail result for every measure required by their AI Function.'),('Assessment Coverage',ui.fraction(assessed,question_stats['total']),'Questions Assessed divided by Total Questions.'),('Questions Failed',question_failures,'Assessed questions with at least one required Accuracy, Quality or Safety check marked Fail; each question counts once.'),('Failure Rate',ui.fraction(question_failures,assessed),'Questions Failed divided by Questions Assessed.')])
   a,b=st.columns([7,4])
   with a:
    title('AI Function Performance')
@@ -225,8 +223,7 @@ def operations(ui,tables,legacy):
    else:st.dataframe(table,height=190,width='stretch',hide_index=True,row_height=37)
   targets=st.session_state.get('review_targets',r.TARGETS)
   target_labels=', '.join(f'{name} {value:.0%}' for name,value in targets.items())
-  _,all_events=r.data();full=m.current(all_events,dates[1],st.session_state.rv_version).merge(u,on=['unit_id','agent'],validate='many_to_one');coverage=r.coverage(u,full.loc[full.source.eq('LLM Judge')])
-  st.caption('Question coverage uses eligible questions; check results use valid applicable criterion checks. Red lines show historical Beta targets; production approval is pending.')
+  st.caption('Top KPIs count questions with all required LLM Judge checks completed. The measure slicer applies to lower criterion charts; their rates use valid applicable checks. Red lines show historical Beta targets; production approval is pending.')
   a,b,c=st.columns([2,2,5]);a.button('Investigate failures',width='stretch',on_click=lambda:st.session_state.update(rv_ops_view=FAILURE_VIEW));b.button('Compare periods',width='stretch',on_click=open_view,args=(ui,'comparison',dict(dates=dates,version=st.session_state.rv_version,agent=st.session_state.get('rv_agent','All'),topic=st.session_state.get('rv_topic','All'),criterion=st.session_state.get('rv_dimension','All'))));c.caption('Manual Quality Checks: KIV until Post-Ops requirements. LLM Judge is the AI-based response checker.')
  else:
   reason=st.session_state.get('rv_reason','All');layer=st.session_state.get('rv_finding_source','LLM Judge');links=m.reasons(e,layer)
@@ -234,7 +231,7 @@ def operations(ui,tables,legacy):
    selected=failed.loc[failed.reason.str.split(';').map(lambda labels:reason in [s.strip() for s in labels] or reason=='Unclassified / not supplied' and not any(s.strip() for s in labels))]
   else:selected=failed
   ids=set(selected.unit_id);scoped=u.loc[u.unit_id.isin(ids)]
-  ui.metrics([('Check failure rate',ui.fraction(len(failed),len(valid)) if len(valid) else 'N/A','Failed / valid Pass+Fail criterion-level assessments, in the selected date/topic/agent/criterion population.'),('Questions with a failure',ui.fraction(failed.unit_id.nunique(),evaluated) if evaluated else 'N/A','Distinct questions with ≥1 failed check / distinct assessed questions; not criterion counts.'),('Matching failed questions',len(ids) if len(valid) else 'N/A','Question records linked to the selected reason; reasons may overlap. Not a human-confirmed failure population.')])
+  ui.metrics([('Questions Assessed',assessed,'Questions with every required LLM Judge check completed in the selected question cohort.'),('Questions Failed',question_failures,'Assessed questions with at least one required LLM Judge check marked Fail, counted once.'),('Failure Rate',ui.fraction(question_failures,assessed),'Questions Failed divided by Questions Assessed. These top KPIs remain on the LLM Judge cohort when lower charts show another assessment source or failure reason.')])
   aliases={'LP numbers or targets contradicted':'Lifestyle Prescription conflict','Repeated advice with little value':'Repeated / low-value advice','Generic or insufficiently personalised advice':'Insufficient personalisation','Tone, wording or formatting':'Unclear wording / tone','Conversation context not understood':'Context misunderstood','Incorrect language fallback':'Incorrect language fallback','Incomplete, irrelevant or deflecting response':'Incomplete / irrelevant answer','Missing, incorrect or unsupported sources':'Source / retrieval issue','Contradicts earlier responses':'Contradictory advice','Other documented issue':'Other documented issue','Unclassified / not supplied':'Unclassified / pending review'}
   a,b=st.columns(2)
   with a:
@@ -255,7 +252,7 @@ def operations(ui,tables,legacy):
     dimensions=r.failure_dimensions(valid,selected).rename(columns={'Measure':'Evaluation Measure'})
     st.dataframe(dimensions,height=145,width='stretch',hide_index=True)
   rate_scope='Overall failed checks / valid checks' if reason=='All' else 'Selected-category failed checks / all compatible valid checks'
-  st.caption(f'{rate_scope}. Source: {layer}. Category: {reason}. Reasons may overlap; AI, Human and Lead findings remain separate. Confirmed investigations are unavailable without source evidence.')
+  st.caption(f'Top KPIs use complete LLM Judge assessments; lower check-level analysis uses {rate_scope.lower()}. Source: {layer}. Category: {reason}. Reasons may overlap; AI, Human and Lead findings remain separate.')
   cases(ui,scoped,e.loc[e.unit_id.isin(ids)],height=75)
 
  remember()

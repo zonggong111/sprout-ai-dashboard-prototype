@@ -23,6 +23,20 @@ def data():
 def criteria_for(agent='All'):return framework.criteria_for(agent)
 def coverage(units,assessments):return framework.coverage(units,assessments)
 
+def question_level_metrics(units,judge_assessments):
+ """Count complete LLM Judge assessments and failures once per question."""
+ current=judge_assessments.loc[judge_assessments.source.eq('LLM Judge')]
+ valid=current.loc[current.result.isin(['Pass','Fail'])]
+ by_question={(unit_id,criterion):result for unit_id,criterion,result in valid[['unit_id','criterion','result']].itertuples(index=False,name=None)}
+ assessed_ids=set();failed_ids=set()
+ for row in units[['unit_id','agent']].itertuples(index=False):
+  required=criteria_for(row.agent)
+  if required and all((row.unit_id,criterion) in by_question for criterion in required):
+   assessed_ids.add(row.unit_id)
+   if any(by_question[row.unit_id,criterion]=='Fail' for criterion in required):failed_ids.add(row.unit_id)
+ return {'total':len(units),'assessed':len(assessed_ids),'failed':len(failed_ids),
+         'assessed_ids':assessed_ids,'failed_ids':failed_ids}
+
 def applicable(e):
  return e.loc[pd.Series([c in criteria_for(a) for a,c in zip(e.agent,e.criterion)],index=e.index,dtype=bool)]
 
