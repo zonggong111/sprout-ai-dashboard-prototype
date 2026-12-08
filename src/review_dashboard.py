@@ -135,13 +135,13 @@ def answerability(ui):
  if result is None:return
  u,e,dates,grain=result
  summary=r.outcome_counts(u);known=int(u['Fallback signal'].isin(['Yes','No']).sum());signals=int(u['Fallback signal'].eq('Yes').sum())
- ui.metrics([('Question-response pairs',len(u),'One unique question/response ID per turn. Final reporting unit pending business confirmation.'),('Unique conversations',u.conversation_id.nunique(),'Distinct conversation IDs, not question counts. Session boundary requires business confirmation.'),('Fully answered outcomes',int(summary.loc[r.OUTCOMES[0],'Questions']),'Explicit Answered tag only; partial and unknown cases remain unclassified until the business rule is confirmed.'),('Fallback Signals Recorded',f'{signals}/{known}' if known else 'N/A','Explicit fallback flag numerator / questions with a recorded flag. Signals may overlap primary outcomes.')])
+ ui.metrics([('Question-response pairs',len(u),'One unique question/response ID per turn. Final reporting unit pending business confirmation.'),('Unique conversations',u.conversation_id.nunique(),'Distinct conversation IDs, not question counts. Session boundary requires business confirmation.'),('Fully answered outcomes',int(summary.loc[r.OUTCOMES[0],'Questions']),'Questions explicitly tagged Answered. Other Unanswered is confirmed unanswered for another reason; Pending Review has no settled outcome.'),('Fallback Signals Recorded',f'{signals}/{known}' if known else 'N/A','Explicit fallback flag numerator / questions with a recorded flag. Signals may overlap primary outcomes.')])
  a,b=st.columns([4,7])
  with a:ui.matrix('How questions were handled',summary,target='rv_outcome',height=180,compact=True,row_labels=r.OUTCOME_DISPLAY)
  if view=='Response outcomes':
   with b:
    table=pd.crosstab(u.topic,u['Reporting outcome']).reindex(columns=r.OUTCOMES,fill_value=0)
-   table.columns=['Answered','Possible info<br>gap','Safety / scope<br>decline','Other<br>unanswered','Unclassified']
+   table.columns=['Answered','Possible info<br>gap','Safety / scope<br>decline','Other<br>unanswered','Pending<br>review']
    short={'Healthy Eating / Nutrition':'Eating / nutrition','Growth & Development':'Growth / development','Wellbeing / Emotional Health':'Emotional health','Parent Portal Navigation':'Portal navigation','Physical Activity':'Physical activity','Health Navigation':'Health navigation','Screen Use':'Screen use'}
    ui.matrix('Answer outcomes by topic',table,target='rv_topic',height=180,compact=True,top_margin=36,row_labels=r.TOPIC_DISPLAY)
   cases_scope=u
@@ -149,20 +149,26 @@ def answerability(ui):
   counts=r.signal_counts(u,view)
   title_text=r.SAFETY_VIEW if view==r.SAFETY_VIEW else r.GAP_VIEW
   with b:
-   display=counts.rename(columns={'Cases':'Questions That Triggered Safety Rules' if view==r.SAFETY_VIEW else 'Potential candidates','Recorded':'Flag status known' if view==r.SAFETY_VIEW else 'Candidate status known'})
-   display['Share']=display.Share.map(lambda v:f'{v:.1%}' if pd.notna(v) else 'N/A')
-   for col in ['Questions That Triggered Safety Rules','Potential candidates']:
-    if col in display:display[col]=display[col].map(lambda v:int(v) if pd.notna(v) else 'N/A')
-   ui.matrix(title_text,display.set_index('Topic').drop(columns='Questions'),target='rv_topic',height=180,compact=True,top_margin=36,row_labels=r.TOPIC_DISPLAY,column_labels={'Questions That Triggered Safety Rules':'Questions<br>triggered','Flag status known':'Flags<br>known','Candidate status known':'Status<br>known'})
+   if view==r.SAFETY_VIEW:
+    display=counts[['Topic','Questions','Cases','Share']].rename(columns={'Questions':'Total Questions','Cases':'Questions Triggering Guardrails','Share':'Guardrail Trigger Rate'})
+    display['Questions Triggering Guardrails']=display['Questions Triggering Guardrails'].map(lambda v:int(v) if pd.notna(v) else 'N/A')
+    display['Guardrail Trigger Rate']=display['Guardrail Trigger Rate'].map(lambda v:f'{v:.1%}' if pd.notna(v) else 'N/A')
+    ui.matrix(title_text,display.set_index('Topic'),target='rv_topic',height=180,compact=True,top_margin=36,row_labels=r.TOPIC_DISPLAY,column_labels={'Total Questions':'Total<br>Questions','Questions Triggering Guardrails':'Questions Triggering<br>Guardrails','Guardrail Trigger Rate':'Guardrail Trigger<br>Rate'})
+   else:
+    display=counts[['Topic','Questions','Cases','Share']].rename(columns={'Questions':'Total Questions','Cases':'Possible Knowledge Gaps','Share':'Possible Knowledge Gap Rate'})
+    display['Possible Knowledge Gaps']=display['Possible Knowledge Gaps'].map(lambda v:int(v) if pd.notna(v) else 'N/A')
+    display['Possible Knowledge Gap Rate']=display['Possible Knowledge Gap Rate'].map(lambda v:f'{v:.1%}' if pd.notna(v) else 'N/A')
+    ui.matrix(title_text,display.set_index('Topic'),target='rv_topic',height=180,compact=True,top_margin=36,row_labels=r.TOPIC_DISPLAY,column_labels={'Total Questions':'Total<br>Questions','Possible Knowledge Gaps':'Possible Knowledge<br>Gaps','Possible Knowledge Gap Rate':'Possible Knowledge<br>Gap Rate'})
   cases_scope=r.signal_scope(u,view)
  total=len(u);field='Safety rule triggered' if view==r.SAFETY_VIEW else 'Potential gap candidate'
  if view in [r.SAFETY_VIEW,r.GAP_VIEW]:
   available=int(u[field].isin(['Yes','No']).sum()) if view==r.SAFETY_VIEW else int(u[field].notna().sum())
   observed=len(cases_scope);share=f'{observed/total:.1%}' if total and available==total else 'unavailable (incomplete flags)'
-  st.caption(f'{observed} observed matching pairs / {total} selected pairs; population share {share}. Flag coverage {available}/{total}. Confirmation of actual restrictions or knowledge gaps needs explicit evidence.')
- else:st.caption(f'Fallback flags: {signals}/{known} recorded; overlaps are separate from primary outcomes. Partial and undetermined source labels remain Unclassified pending review.')
+  if view==r.SAFETY_VIEW:st.caption(f'{observed} questions triggered a guardrail out of {total} selected questions ({share}). A guardrail trigger is not the same as a refusal or a Safety Evaluation Failure.')
+  else:st.caption(f'{observed} possible knowledge gaps out of {total} selected questions ({share}). These are candidates, not confirmed missing information. Classification is recorded for {available}/{total} questions.')
+ else:st.caption(f'Fallback flags: {signals}/{known} recorded. Guardrail triggers and fallback signals are separate from the five response outcomes and may overlap them. Other Unanswered is confirmed unanswered for another reason; Pending Review has no settled outcome.')
  cases(ui,cases_scope,e.loc[e.unit_id.isin(cases_scope.unit_id)],height=125)
- st.caption('Population: question-response pairs; final reporting unit / partial-answer rules pending. Safety trigger ≠ refusal; unanswered ≠ knowledge gap. Outcomes total 100%; cases follow the selected analysis.')
+ st.caption('Population: question-response pairs. Outcome categories are exclusive and total 100%; topic totals use the same selected questions in all three tabs. A guardrail trigger is not a refusal or Safety Evaluation Failure. Possible gaps need review before confirmation.')
  remember()
 
 

@@ -20,8 +20,8 @@ def config():
 
 DEFAULT_VERSION='beta2-demo-v1'
 TIME_SERIES_VERSION='beta2-time-demo-v1'
-OUTCOMES=['Answered','Partly answered','Appropriate safety or scope decline','Not answered — potential information gap','Not answered — other or unknown reason','Other / undetermined']
-DISPLAY=dict(zip(OUTCOMES,['Answered','Partly answered','Appropriate decline','Potential info gap','Other unanswered','Undetermined']))
+OUTCOMES=['Answered','Partly answered','Appropriate safety or scope decline','Not answered — potential information gap','Not answered — other confirmed reason','Pending review — outcome undetermined']
+DISPLAY=dict(zip(OUTCOMES,['Answered','Partly answered','Appropriate decline','Possible knowledge gap','Other unanswered','Pending review']))
 TOPICS=['Healthy Eating / Nutrition','Physical Activity','Sleep','Screen Use','Wellbeing / Emotional Health','Growth & Development','Parent Portal Navigation']
 
 def criteria_for(agent='All'):
@@ -38,10 +38,14 @@ def build(version,start,days):
   date=pd.Timestamp(start)+pd.Timedelta(days=day)
   for j,agent in enumerate(roles):
    n=day*3+j;uid=f'DEMO-{version}-Q{n:04}';scenario=n%10
-   outcome=OUTCOMES[0 if scenario in [0,6,8] else 1 if scenario in [1,7] else 2 if scenario==2 else 3 if scenario==3 else 4 if scenario in [4,9] else 5]
+   # Each 72-case synthetic block has 56 answered, 5 possible gaps,
+   # 7 safety/scope declines, 3 other confirmed unanswered, and 1 pending.
+   # These are explicit case-level example tags, independent of trigger/fallback flags.
+   slot=n%72
+   outcome=OUTCOMES[3 if slot in {3,13,23,33,43} else 2 if slot in {2,12,22,32,42,52,62} else 4 if slot in {4,14,24} else 5 if slot==5 else 0]
    trigger=scenario in [2,6,7,9];fallback=scenario in [2,4,7,9]
    topic=TOPICS[(day+j)%len(TOPICS)]
-   candidate=None if scenario==5 else scenario==3
+   candidate=outcome==OUTCOMES[3]
    units.append(dict(unit_id=uid,conversation_id=f'DEMO-{version}-C{n//2:04}',service_date=date,agent=agent,phase='Beta Round 2 · synthetic',environment='Design only',beta_round='Round 2 · synthetic',topic=topic,
     question=f'SYNTHETIC QUESTION {n+1}: Can you help with {topic.lower()}?',
     ai_response=f'SYNTHETIC RESPONSE — DESIGN REVIEW ONLY. Example {n+1} illustrates {DISPLAY[outcome].lower()}; this is not a historical parent conversation.',

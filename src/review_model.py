@@ -4,8 +4,8 @@ import plotly.express as px
 from src import answerability_model as m
 from src import beta_framework as framework
 
-OUTCOMES=['Answered','Unable to Answer — Possible Knowledge Gap','Declined Due to Safety or Scope Rules','Other Unanswered Questions','Unclassified — Pending Review']
-OUTCOME_DISPLAY=dict(zip(OUTCOMES,['Answered','Possible knowledge gap','Safety / scope decline','Other unanswered','Unclassified']))
+OUTCOMES=['Answered','Possible Knowledge Gap','Safety / Scope Decline','Other Unanswered','Pending Review']
+OUTCOME_DISPLAY=dict(zip(OUTCOMES,['Answered','Possible knowledge gap','Safety / scope decline','Other unanswered','Pending review']))
 DEFAULT_VERSION=framework.DEFAULT_VERSION
 TIME_SERIES_VERSION=framework.TIME_SERIES_VERSION
 VERSIONS=[DEFAULT_VERSION,TIME_SERIES_VERSION]
