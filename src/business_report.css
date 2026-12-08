@@ -58,6 +58,8 @@ body:has(.st-key-report_host) header .stToolbarActions{display:none!important}
 .st-key-llm_failure_kpis [class*="st-key-benchmark_card_"]{height:112px!important;min-height:112px!important;box-sizing:border-box}
 .st-key-llm_evaluation_kpis [class*="st-key-benchmark_card_"] [data-testid="stMetric"],
 .st-key-llm_failure_kpis [class*="st-key-benchmark_card_"] [data-testid="stMetric"]{height:auto!important;min-height:0!important}
+.st-key-llm_failure_kpis [class*="st-key-benchmark_card_"]{height:96px!important;min-height:96px!important}
+.st-key-report_canvas:has(.st-key-llm_failure_kpis){gap:2px!important}
 /* Analytical notes on the six-panel page use the report's normal 12px caption size. */
 .st-key-report_canvas [class*="st-key-visual_aq_"] [data-testid="stCaptionContainer"] p{font-size:12px;line-height:1.2}
 /* Reserve both wrapped caption lines; native markdown wrappers subtract paragraph spacing. */

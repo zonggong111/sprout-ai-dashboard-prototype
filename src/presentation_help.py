@@ -84,7 +84,7 @@ EXPLANATIONS={
 'PN-E01':"This lists the original example questions and responses behind the current topic or recurring-group selection. It helps users check the wording rather than infer a need from a chart alone. Question dates apply to these records, while the historical recurring-group totals remain undated; open case details to read the full text.",
 'PF-E01':"This lists the negative-feedback cases linked to the selected topic or reason. It helps users inspect the original question, response and reported issue. These backend cases are separate from GA submission totals; open case details to read the complete text.",
 'AA-E01':"This lists question-and-response pairs linked to the selected outcome, safety trigger or possible information gap. It helps verify how each example was handled while keeping conversation and pair counts distinct. Open a case to read the complete text and inspect independent signals; these are synthetic examples.",
-'FI-E01':"This lists failed questions linked to the selected function, measure, source and issue category. It helps users inspect the response alongside independent AI, Human and Lead findings. Open a case for full text; agreement between reviewers does not automatically confirm a root cause.",
+'FI-E01':"This lists failed questions linked to the selected function, measure, source and issue category. Top rates use fully assessed LLM Judge questions; selecting a Judge reason narrows failed cases but keeps the assessed denominator. Human and Lead findings remain separate. Open a case for the full question and response.",
 }
 # KPI popovers keep the definition and the most important qualifier in two sentences.
 # Full calculation and validation detail remains in the Metric Dictionary.

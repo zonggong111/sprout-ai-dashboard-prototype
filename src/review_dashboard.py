@@ -114,12 +114,12 @@ def case_data(u,e):
   if name in ['Potential gap candidate','Confirmed knowledge gap','Appropriate refusal','Incorrect refusal','Retrieval or citation issue','Incomplete response']:data[name]=data[name].map(lambda value:'Not recorded' if pd.isna(value) else 'Yes' if value else 'No')
  return data
 
-def cases(ui,u,e,height=205,parent=None):
+def cases(ui,u,e,height=205,parent=None,row_height=30):
  data=case_data(u,e)
  a,b=st.columns([6,1],vertical_alignment='center')
  with a:info_title(f'Actual Questions and Responses · {len(data)} pairs · {data["Conversation ID"].nunique()} conversations',key='FI-E01' if st.session_state.report_page==4 else 'AA-E01')
  identity=str(st.session_state.get('report_epoch',0))+'_'+str(st.session_state.report_page)
- event=st.dataframe(data[['Case ID','Conversation ID','Parent Question','AI Response','Topic','Reporting outcome','Agent','Date']],height=height,width='stretch',hide_index=True,on_select='rerun',selection_mode='single-row-required',key='review_cases_'+identity,row_height=30,column_config={'Conversation ID':st.column_config.TextColumn(width=160),'Agent':st.column_config.TextColumn('AI Function',width=140),'Parent Question':st.column_config.TextColumn(width=310),'AI Response':st.column_config.TextColumn(width=370),'Reporting outcome':st.column_config.TextColumn(width=220)})
+ event=st.dataframe(data[['Case ID','Conversation ID','Parent Question','AI Response','Topic','Reporting outcome','Agent','Date']],height=height,width='stretch',hide_index=True,on_select='rerun',selection_mode='single-row-required',key='review_cases_'+identity,row_height=row_height,column_config={'Conversation ID':st.column_config.TextColumn(width=160),'Agent':st.column_config.TextColumn('AI Function',width=140),'Parent Question':st.column_config.TextColumn(width=310),'AI Response':st.column_config.TextColumn(width=370),'Reporting outcome':st.column_config.TextColumn(width=220)})
  chosen=data.iloc[event.selection.rows[0]].to_dict() if event.selection.rows and event.selection.rows[0]<len(data) else None
  if chosen is not None and parent is not None:chosen['_parent_compare']=parent
  b.button('View case',width='stretch',disabled=chosen is None,on_click=open_view,args=(ui,'case',chosen))
@@ -260,8 +260,7 @@ def operations(ui,tables,legacy):
     title('Failure Rate by Evaluation Measure',help='FI-V04')
     dimensions=r.failure_dimensions(judge_assessed,judge_failed)
     st.dataframe(dimensions,height=145,width='stretch',hide_index=True)
-  st.caption(f'Top KPIs and measure rates use the same fully assessed LLM Judge questions. A selected LLM Judge reason narrows failed questions while the assessed denominator stays fixed. Reason, topic, function and case views show linked {layer} findings for {reason}; a reason can affect multiple measures. Human and Lead findings remain separate.')
-  cases(ui,scoped,e.loc[e.unit_id.isin(ids)],height=75)
+  cases(ui,scoped,e.loc[e.unit_id.isin(ids)],height=160,row_height=25)
 
  remember()
 
