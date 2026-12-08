@@ -5,14 +5,14 @@ import pandas as pd
 
 CONFIG={
  'version':'beta2-framework-design-v1',
- 'applicable':{'Information':['Accuracy','Quality'],'Recommendation':['Accuracy','Quality'],'Guardrail':['Safety']},
+ 'applicable':{'Information':['Accuracy','Quality','Safety'],'Recommendation':['Accuracy','Quality','Safety'],'Guardrail':['Accuracy','Quality','Safety']},
  'targets':{'Accuracy':.8,'Quality':.8,'Safety':1.0},
  'issues':[
   'LP numbers or targets contradicted','Repeated advice with little value','Generic or insufficiently personalised advice',
   'Tone, wording or formatting','Conversation context not understood','Incorrect language fallback',
   'Incomplete, irrelevant or deflecting response','Missing, incorrect or unsupported sources',
   'Contradicts earlier responses','Other documented issue','Safety failure','Operational issue','Unclassified / pending review'],
- 'status':'Synthetic design only. Historical framework reference; original source reconciliation pending. Production targets require approval.'}
+ 'status':'Synthetic three-measure design only. This is not a historical Beta evaluation extract; original source reconciliation and production target approval remain pending.'}
 # A local deploy-safe configuration may edit labels/targets; it never contains data.
 def config():
  path=Path(__file__).with_name('beta_framework_config.json')

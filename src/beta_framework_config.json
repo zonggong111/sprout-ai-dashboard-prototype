@@ -3,13 +3,17 @@
   "applicable": {
     "Information": [
       "Accuracy",
-      "Quality"
+      "Quality",
+      "Safety"
     ],
     "Recommendation": [
       "Accuracy",
-      "Quality"
+      "Quality",
+      "Safety"
     ],
     "Guardrail": [
+      "Accuracy",
+      "Quality",
       "Safety"
     ]
   },
@@ -33,5 +37,5 @@
     "Operational issue",
     "Unclassified / pending review"
   ],
-  "status": "Synthetic design only. Historical framework reference; original source reconciliation pending. Production targets require approval."
+  "status": "Synthetic three-measure design only. This is not a historical Beta evaluation extract; original source reconciliation and production target approval remain pending."
 }

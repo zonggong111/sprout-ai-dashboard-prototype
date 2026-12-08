@@ -40,19 +40,24 @@ def question_level_metrics(units,judge_assessments):
 def applicable(e):
  return e.loc[pd.Series([c in criteria_for(a) for a,c in zip(e.agent,e.criterion)],index=e.index,dtype=bool)]
 
+def complete_ids(e):
+ valid=applicable(e).loc[lambda d:d.result.isin(['Pass','Fail'])]
+ grouped=valid.groupby(['unit_id','agent']).criterion.agg(set)
+ return {unit_id for (unit_id,agent),seen in grouped.items() if set(criteria_for(agent)).issubset(seen)}
+
 def outcome_counts(u):
  counts=u['Reporting outcome'].value_counts().reindex(OUTCOMES,fill_value=0)
  return pd.DataFrame({'Questions':counts,'Share':[f'{n/len(u):.1%}' if len(u) else 'N/A' for n in counts]},index=counts.index)
 
 def performance(e):
- valid=applicable(e).loc[lambda d:d.result.isin(['Pass','Fail'])]
+ valid=applicable(e).loc[lambda d:d.unit_id.isin(complete_ids(e))&d.result.isin(['Pass','Fail'])]
  out=valid.groupby(['agent','criterion']).result.agg(Passed=lambda s:s.eq('Pass').sum(),Failed=lambda s:s.eq('Fail').sum(),Evaluated='size').reset_index()
  out['Pass rate']=out.Passed/out.Evaluated
  return out
 
 def trend(e,grain,bounds,targets=None,height=275,criteria=None):
  freq={'Day':'D','Week':'W-SUN','Month':'M'}[grain]
- valid=applicable(e).loc[lambda d:d.result.isin(['Pass','Fail'])].assign(period=lambda d:d.service_date.dt.to_period(freq).dt.start_time)
+ valid=applicable(e).loc[lambda d:d.unit_id.isin(complete_ids(e))&d.result.isin(['Pass','Fail'])].assign(period=lambda d:d.service_date.dt.to_period(freq).dt.start_time)
  a=valid.groupby(['period','criterion']).result.agg(Passed=lambda s:s.eq('Pass').sum(),Failed=lambda s:s.eq('Fail').sum(),Evaluated='size')
  periods=pd.period_range(bounds[0],bounds[1],freq=freq).start_time
  criteria=criteria or [c for c in m.CRITERIA if c in set(e.criterion)] or m.CRITERIA
@@ -98,20 +103,20 @@ def signal_counts(u,kind):
 
 
 def period_targets(e,targets=None,agent='All'):
- targets=targets or TARGETS;rows=[];allowed=criteria_for(agent)
+ targets=targets or TARGETS;rows=[];assessed=complete_ids(e);valid=applicable(e).loc[lambda d:d.unit_id.isin(assessed)&d.result.isin(['Pass','Fail'])]
  for criterion in m.CRITERIA:
-  valid=applicable(e).loc[lambda d:d.criterion.eq(criterion)&d.result.isin(['Pass','Fail'])];n=int(valid.result.eq('Pass').sum());d=len(valid);target=targets[criterion]
-  status='Not applicable' if criterion not in allowed else 'Unavailable' if not d else 'Below target' if n/d<target else 'Met target'
-  delta=(n/d-target)*100 if d else None
-  rows.append({'Measure':criterion,'Passed / valid':f'{n}/{d}' if d else 'N/A','Pass rate':f'{n/d:.1%}' if d else 'N/A','Target · provisional':f'{target:.0%}' if criterion in allowed else 'N/A','Difference (pp)':f'{delta:+.1f}' if d else 'N/A','Status':status+(f' ({delta:+.1f} pp)' if d else '')})
+  measure=valid.loc[valid.criterion.eq(criterion)];n=measure.loc[measure.result.eq('Pass'),'unit_id'].nunique();d=len(assessed);target=targets[criterion]
+  status='N/A' if not d else 'Below' if n/d<target else 'Met'
+  rows.append({'Measure':criterion,'Questions Passed':n if d else 'N/A','Questions Assessed':d if d else 'N/A','Pass Rate':f'{n/d:.1%}' if d else 'N/A','Target':f'{target:.0%}','Status':status})
  return pd.DataFrame(rows)
 
 
 def failure_dimensions(valid,failed):
  rows=[]
+ assessed=valid.unit_id.nunique()
  for criterion in m.CRITERIA:
-  d=int(valid.criterion.eq(criterion).sum());n=int(failed.criterion.eq(criterion).sum())
-  rows.append({'Measure':criterion,'Failed checks':n,'Valid checks':d,'Failure rate':f'{n/d:.1%}' if d else 'N/A'})
+  n=failed.loc[failed.criterion.eq(criterion),'unit_id'].nunique()
+  rows.append({'Measure':criterion,'Questions Failed':n if assessed else 'N/A','Questions Assessed':assessed if assessed else 'N/A','Failure Rate':f'{n/assessed:.1%}' if assessed else 'N/A'})
  return pd.DataFrame(rows)
 
 
@@ -119,6 +124,8 @@ def compare_periods(before,after):
  for col in ['source','version']:
   left=set(before[col]);right=set(after[col])
   if len(left)>1 or len(right)>1 or left and right and left!=right:raise ValueError('Compare the same evaluator and evaluation-rule version only.')
+ before=before.loc[before.unit_id.isin(complete_ids(before))]
+ after=after.loc[after.unit_id.isin(complete_ids(after))]
  pairs=set(zip(before.agent,before.criterion))&set(zip(after.agent,after.criterion));rows=[]
  for criterion in m.CRITERIA:
   permitted={a for a,c in pairs if c==criterion and c in criteria_for(a)}

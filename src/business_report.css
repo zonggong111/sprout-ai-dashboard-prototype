@@ -54,6 +54,10 @@ body:has(.st-key-report_host) header .stToolbarActions{display:none!important}
 .benchmark-reference{font-size:13px;line-height:1.2;white-space:normal;overflow-wrap:normal}
 .benchmark-value{color:#E58A18;font-size:13px;font-weight:700;line-height:1.2}
 .benchmark-difference,.benchmark-secondary{font-size:13px;font-weight:600;line-height:1.2;color:#46525c}
+.st-key-llm_evaluation_kpis [class*="st-key-benchmark_card_"],
+.st-key-llm_failure_kpis [class*="st-key-benchmark_card_"]{height:112px!important;min-height:112px!important;box-sizing:border-box}
+.st-key-llm_evaluation_kpis [class*="st-key-benchmark_card_"] [data-testid="stMetric"],
+.st-key-llm_failure_kpis [class*="st-key-benchmark_card_"] [data-testid="stMetric"]{height:auto!important;min-height:0!important}
 /* Analytical notes on the six-panel page use the report's normal 12px caption size. */
 .st-key-report_canvas [class*="st-key-visual_aq_"] [data-testid="stCaptionContainer"] p{font-size:12px;line-height:1.2}
 /* Reserve both wrapped caption lines; native markdown wrappers subtract paragraph spacing. */
