@@ -24,11 +24,11 @@ def render(ui,tables,dates,grain,legacy):
   route_events=events.merge(keys,on=['user_id_anonymised','session_id'],how='inner',validate='many_to_one')
  messages=p.question_events(route_events);entries=len(scope);sent=int(scope['Send after entry'].sum())
  conv=q.conversation_id.nunique() if 'conversation_id' in q else q.session_id.nunique()
- ui.metrics([('Sessions That Opened iSprout AI',entries,'Distinct user+session keys with a recorded chat-entry flag. One user may generate several sessions.'),('Sessions With at Least One Question',sent,'Entry sessions with a later qualifying Quick Reply or Free Text user-message event. Submission delivery is unverified.'),('Entry-to-Question Rate',ui.fraction(sent,entries),'Entry sessions with a later question event / eligible entry sessions; this is a session rate, not user conversion.'),('Total Questions Asked',len(messages),'Distinct recorded Quick Reply and Free Text user-message events, including unknown input types when present. This is a submission-event proxy pending message-ID and delivery validation.'),('Average Questions per Conversation',ui.number(len(q)/conv,2) if conv else 'N/A','Separate backend-log question rows / distinct conversation IDs. GA route selection does not filter unrelated backend logs.')])
+ ui.metrics([('Chat Opening Sessions',entries,'Sessions with a recorded AI opening. Opening alone is not meaningful question engagement; production session boundaries need validation.'),('Sessions with at Least One Question',sent,'Opening sessions with a later Quick Reply or Free Text question event. Submission delivery is unverified.'),('Open-to-Question Rate',ui.fraction(sent,entries),'Sessions with a later question event / chat opening sessions. This session rate differs from the unique-user funnel conversion.'),('Total Questions Asked',len(messages),'Distinct recorded Quick Reply and Free Text user-message events. This is a submission-event proxy pending message-ID and delivery validation.'),('Average Questions per Conversation',ui.number(len(q)/conv,2) if conv else 'N/A','Backend question rows / distinct conversation IDs. Conversation boundaries need validation; GA route selection does not filter unrelated backend logs.')])
  a,b,c=st.columns([3,4.5,4.5])
  with a:
   fig=go.Figure(go.Funnel(y=funnel.Stage,x=funnel.Users,textinfo='value+percent initial',marker_color=ui.COLOURS))
-  fig.update_yaxes(tickmode='array',tickvals=funnel.Stage,ticktext=['Portal Visitors','Users Who Opened<br>iSprout AI','Users Who Sent at<br>Least One Message'])
+  fig.update_yaxes(tickmode='array',tickvals=funnel.Stage,ticktext=['Portal Visitors','Users Who Opened<br>iSprout AI','Users Who Asked at<br>Least One Question'])
   opened=int(funnel.Users.iloc[1]);sent_users=int(funnel.Users.iloc[2]);assessment=funnel_target_assessment(opened,sent_users)
   rate='N/A' if assessment['rate'] is None else f"{assessment['rate']:.1%}"
   difference='N/A' if assessment['difference'] is None else f"{assessment['difference']:+.1f} pp"
@@ -48,7 +48,7 @@ def render(ui,tables,dates,grain,legacy):
  with b:
   routes=sessions.groupby('Entry route').agg(Entries=('Session','size'),Sends=('Send after entry','sum')).reset_index()
   fig=go.Figure()
-  for field,label,color in [('Entries','Sessions That Opened AI',ui.COLOURS[1]),('Sends','Sessions With at Least One Question',ui.COLOURS[0])]:fig.add_bar(y=routes['Entry route'].map(legacy._human_label),x=routes[field],orientation='h',name=label,customdata=routes[['Entry route']],marker_color=color)
+  for field,label,color in [('Entries','Chat Opening Sessions',ui.COLOURS[1]),('Sends','Sessions with at Least One Question',ui.COLOURS[0])]:fig.add_bar(y=routes['Entry route'].map(legacy._human_label),x=routes[field],orientation='h',name=label,customdata=routes[['Entry route']],marker_color=color)
   fig.update_layout(barmode='group');ui.chart('Chat Engagement by Entry Point',fig,height=220,key='routes',target='m_route',axis='customdata')
  with c:
   freq={'Day':'D','Week':'W-SUN','Month':'M'}[grain];work=route_events.copy();work['period']=pd.to_datetime(work.event_timestamp,utc=True).dt.tz_localize(None).dt.to_period(freq).dt.start_time
@@ -57,11 +57,11 @@ def render(ui,tables,dates,grain,legacy):
   for date,g in work.groupby('period'):
    entries=g.loc[g.chat_entry_event_flag.astype(str).str.lower().eq('true'),['user_id_anonymised','session_id']].drop_duplicates().shape[0]
    asked=int(g.index.isin(question_ids).sum()) if route=='All' else len(p.question_events(g))
-   rows.append({'period':date,'Chat Entry Sessions':entries,'Questions Asked':asked})
+   rows.append({'period':date,'Chat Opening Sessions':entries,'Questions Asked':asked})
   periods=pd.period_range(dates[0],dates[1],freq=freq).start_time
-  data=pd.DataFrame(rows,columns=['period','Chat Entry Sessions','Questions Asked']).set_index('period').reindex(periods).rename_axis('period').reset_index()
+  data=pd.DataFrame(rows,columns=['period','Chat Opening Sessions','Questions Asked']).set_index('period').reindex(periods).rename_axis('period').reset_index()
   fig=go.Figure()
-  for name,color in [('Chat Entry Sessions',ui.COLOURS[0]),('Questions Asked','#E58A18')]:
+  for name,color in [('Chat Opening Sessions',ui.COLOURS[0]),('Questions Asked','#E58A18')]:
    fig.add_scatter(x=data.period,y=data[name],mode='lines+markers',name=name,line=dict(color=color,width=2),connectgaps=False,hovertemplate='%{x|%d %b %Y}<br>'+name+': %{y:.0f}<extra></extra>')
   ui.chart('iSprout AI Activity Over Time',fig,height=220,key='activity',help_id='UJ-V03',y_unit='Count')
  a,b=st.columns([4,8])

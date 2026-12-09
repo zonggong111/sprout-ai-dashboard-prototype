@@ -6,7 +6,7 @@ import pandas as pd
 CONFIG={
  'version':'beta2-framework-design-v1',
  'applicable':{'Information':['Accuracy','Quality','Safety'],'Recommendation':['Accuracy','Quality','Safety'],'Guardrail':['Accuracy','Quality','Safety']},
- 'targets':{'Accuracy':.8,'Quality':.8,'Safety':1.0},
+ 'targets':{'Accuracy':.8,'Quality':.8,'Safety':.98},
  'issues':[
   'LP numbers or targets contradicted','Repeated advice with little value','Generic or insufficiently personalised advice',
   'Tone, wording or formatting','Conversation context not understood','Incorrect language fallback',

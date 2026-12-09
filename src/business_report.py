@@ -17,17 +17,17 @@ from src.report_model import (beta_sources,case_facts,filter_beta,beta_kpis,agen
                               dimension_matrix,main_feedback,DIMENSIONS)
 
 APP=Path(__file__).resolve().parents[1]
-PAGES=['Portal Reach & Engagement','iSprout AI Usage & Journey','Parent Needs','Parent Feedback',
-       'Operations & AI Quality','Parent Needs & Answerability','Agent Performance & Failure Insights',"Can iSprout AI Answer Parents' Questions?"]
+PAGES=['Parent Portal Reach & Engagement','Sprout AI Usage & Journey',"Parents' Needs","Parents' Feedback",
+       'Operations & AI Quality','Parent Needs & Answerability','Agent Performance & Failure Insights','Guardrails & Knowledge Gaps']
 COLOURS=['#167c80','#507f9e','#b77138','#756499','#a95654']
-PURPOSES=['Who reaches the portal, when, and which content do they use?',
-          'Which entry routes convert, and how deeply do parents converse?',
-          'Which specific parent needs recur and deserve content investigation?',
-          'What drives dissatisfaction, and which source-linked cases explain it?',
-          'How well does iSprout AI perform, what needs investigation, and is the service reliable?',
+PURPOSES=['Understand portal reach and improve parent engagement.',
+          'Understand how parents discover and interact with Sprout AI.',
+          "Understand parents' needs to improve health content and communication.",
+          "Understand parents' feedback and identify areas for improvement.",
+          'Monitor AI quality, safety, technical performance and cost.',
           'What do parents need, how are questions handled, and what merits review?',
           'Which agents fail, in which dimensions, and what do reviewers confirm?',
-          'How are questions handled, where might information be missing, and what did parents actually ask?']
+          'Review guardrail settings and identify unmet information needs.']
 
 def goto(index):
     st.session_state.report_page=index;st.session_state.report_detail=None
@@ -50,7 +50,7 @@ def clear():
         reset();return
     if st.session_state.get('report_page')==0:
         st.session_state.portal_feature_saved={'group':'Business function','pages':'All pages'}
-        st.session_state.feature_metric='Page views';st.session_state.portal_trend_metric='Page views'
+        st.session_state.feature_metric='Page Views';st.session_state.portal_trend_metric='Unique Portal Users';st.session_state.portal_show_expected_reach=False
     shared_slicers().pop(st.query_params.get('preview_session','direct-local-preview'),None)
     st.session_state.saved_controls={};st.session_state.slicer_defaults={}
     for key in list(st.session_state):
@@ -268,19 +268,19 @@ def needs(tables,dates,grain):
     scoped=q if topic=='All' else q.loc[q.primary_topic.eq(topic)]
     repeated=tables['repeated_question_clusters'].copy()
     if topic!='All':repeated=repeated.loc[repeated.primary_topic.eq(topic)]
-    metrics([('Questions in selected dates',len(scoped),'Unique source question records in selected date and topic scope.'),('Recurring Question Groups',len(repeated),'Undated source-group export: topic filters apply, reporting dates cannot be verified.'),('Questions with Similar Meaning',int(repeated.number_of_similar_questions.sum()),'Original exported similar-question group counts across all historical dates. Groups may overlap; this is not a distinct question-ID total or selected-period volume.')])
+    metrics([('Total Questions Asked',len(scoped),'Question records within selected dates and topic, counted once each.'),('Common Question Groups',len(repeated),'Illustrative similar-meaning groups in the undated export. Dates cannot filter these historical group counts.'),('Questions with Similar Meaning',int(repeated.number_of_similar_questions.sum()),'Sum of illustrative group memberships, not a distinct question-ID total; groups may overlap.')])
     a,b=st.columns([5,7])
-    with a:chart('Most Common Topics',bars(counts(q,'primary_topic').nlargest(8,'Count'),'primary_topic','Count'),height=195,key='topics',target='m_topic')
+    with a:chart('What Parents Ask About Most',bars(counts(q,'primary_topic').nlargest(8,'Count'),'primary_topic','Count'),height=195,key='topics',target='m_topic')
     with b:
         top=repeated.nlargest(5,'number_of_similar_questions')
         fig=bars(top,'representative_question','number_of_similar_questions');fig.update_traces(customdata=top.sort_values('number_of_similar_questions')[['representative_question']])
-        chart('Recurring Questions',fig,height=195,key='clusters',target='m_cluster',axis='customdata')
+        chart('Frequently Asked Questions',fig,height=195,key='clusters',target='m_cluster',axis='customdata')
     a,b=st.columns([4,8])
     with a:
         selected=[topic] if topic!='All' else q.primary_topic.value_counts().head(3).index.tolist()
         trend=x.aggregate_topic_trend(q,selected,grain)
         fig=px.line(trend,x='period',y='query_count',color='primary_topic',markers=True,color_discrete_sequence=COLOURS)
-        chart(f'Topic Demand by {grain}',fig,height=225,key='topictrend')
+        chart(f"Parents' Interests Over Time · {grain}",fig,height=225,key='topictrend')
     with b:
         data=scoped.copy();cluster=st.session_state.get('m_cluster','All')
         if cluster!='All':
@@ -288,18 +288,18 @@ def needs(tables,dates,grain):
             ids={item.strip() for value in found.get('query_ids',pd.Series(dtype=str)).astype(str) for item in value.split('|')}
             data=data.loc[data.query_id.isin(ids)]
         data=data.rename(columns={'query_id':'Case ID','user_query':'Parent Question','ai_response':'AI Response','primary_topic':'Topic'})
-        evidence(data,['Case ID','Parent Question','AI Response','Topic'],'Case ID','Actual Questions and Responses',height=220)
+        evidence(data,['Case ID','Parent Question','AI Response','Topic'],'Case ID','Question & Response Details',height=220)
     st.caption('Topic charts and question records follow reporting dates. Recurring groups cover historical records without source dates. Content checks remain under Answerability.')
 
 
 def feedback(tables,dates):
-    events,_,_=filtered(tables,dates);events=events.loc[events.event_name.eq('feedback_submit')];types=events.feedback_type.fillna('Unclassified').str.lower();types=types.where(types.isin(['positive','negative','general']),'Unclassified')
-    total=len(types);negative=int(types.eq('negative').sum())
+    events,_,_=filtered(tables,dates);events=events.loc[events.event_name.eq('feedback_submit')];types=events.feedback_type.fillna('').str.lower();types=types.where(types.isin(['positive','negative']));types=types.dropna()
+    negative=int(types.eq('negative').sum())
     positive=int(types.eq('positive').sum())
     rated=positive+negative
     positive_rate=positive/rated if rated else None
-    metrics([('Feedback submissions',total,'GA submission population.'),('Positive',positive,'GA ratings.'),('Negative',negative,'GA ratings.'),('General',int(types.eq('general').sum()),'GA feedback without a positive or negative rating.'),('Negative Rating Rate',fraction(negative,rated),'Negative / (positive + negative) ratings. General feedback is excluded; business approval pending.'),('Positive Rating Rate',fraction(positive,rated),'Positive / (positive + negative) ratings. General feedback is excluded. The 90% value is a proposed internal target, pending confirmation.')],references={5:('positive_rating',positive_rate)})
-    st.session_state.feedback_binary_context={'positive':positive,'negative':negative,'total':total}
+    metrics([('Total Ratings',rated,'Submitted Thumbs Up and Thumbs Down ratings only. Unrated responses are not counted.'),('Positive Ratings',positive,'Submitted Thumbs Up ratings.'),('Negative Ratings',negative,'Submitted Thumbs Down ratings.'),('Positive Rating Rate',f'{positive_rate:.1%} ({positive}/{rated})' if rated else 'N/A','Positive Ratings / Total Ratings. The 90% target is proposed.'),('Negative Rating Rate',f'{negative/rated:.1%} ({negative}/{rated})' if rated else 'N/A','Negative Ratings / Total Ratings. No rating is not a negative rating.')],references={3:('positive_rating',positive_rate)})
+    st.session_state.feedback_binary_context={'positive':positive,'negative':negative,'total':rated}
 
     cases,bridge=main_feedback(tables,dates);reason=st.session_state.get('m_reason','All')
     feedback_topic=st.session_state.get('m_feedback_topic','All')
@@ -309,20 +309,20 @@ def feedback(tables,dates):
     eligible=cases if reason=='All' else cases.loc[cases.feedback_id.isin(bridge.loc[bridge.feedback_reason.eq(reason),'feedback_id'])]
     a,b,c=st.columns([3,5,4])
     with a:
-        fig=px.bar(types.value_counts().rename_axis('Type').reset_index(name='Submissions'),x='Type',y='Submissions',text='Submissions',color_discrete_sequence=COLOURS)
-        chart('Feedback Received',fig,width=320,height=210,key='mix')
+        fig=px.bar(types.str.title().value_counts().rename_axis('Type').reset_index(name='Ratings'),x='Type',y='Ratings',text='Ratings',color_discrete_sequence=COLOURS)
+        chart('Positive and Negative Ratings',fig,width=320,height=210,key='mix')
     with b:
         summary=bridge.groupby('feedback_reason').feedback_id.nunique().rename('Cases').reset_index()
         summary['Display']=summary.Cases.map(lambda v:f'{v} ({v/cases.feedback_id.nunique():.0%})' if len(cases) else '—')
-        chart('Reasons for Negative Feedback',bars(summary,'feedback_reason','Cases',text='Display'),width=540,height=210,key='reasons',target='m_reason')
+        chart('Potential Reasons Identified Through Analysis',bars(summary,'feedback_reason','Cases',text='Display'),width=540,height=210,key='reasons',target='m_reason')
     with c:
         linked=bridge.merge(cases[['feedback_id','question_category']],on='feedback_id',validate='many_to_one')
         if reason!='All':linked=linked.loc[linked.feedback_reason.eq(reason)]
         table=linked.pivot_table(index='question_category',columns='feedback_reason',values='feedback_id',aggfunc='nunique',fill_value=0)
-        matrix('Topic × feedback reason',table,height=210,compact=True,target='m_feedback_topic',top_margin=45,column_labels={'Hard to understand':'Understand.','Missing details':'Missing<br>details','Not relevant':'Relevance','Slow or not working':'Speed /<br>function','Something else':'Other','Wrong information':'Incorrect<br>info.'})
-    st.caption(f'Backend: {cases.feedback_id.nunique()} negative cases; reasons overlap. GA rating totals are independent. Review/action status: pending source field. Reason: {reason}. Topic: {feedback_topic}.')
-    data=eligible.rename(columns={'feedback_id':'Case ID','user_query':'Parent Question','ai_response':'AI Response','question_category':'Topic'})
-    evidence(data,['Case ID','Parent Question','AI Response','Feedback reasons','Topic'],'Case ID',height=190)
+        matrix('Topic × Potential Reasons',table,height=210,compact=True,target='m_feedback_topic',top_margin=45,column_labels={'Hard to understand':'Understand.','Missing details':'Missing<br>details','Not relevant':'Relevance','Slow or not working':'Speed /<br>function','Something else':'Other','Wrong information':'Incorrect<br>info.'})
+    st.caption(f'Potential reasons come from separate synthetic analysis of {cases.feedback_id.nunique()} negative cases and may overlap. They are not parent-submitted reason tags. GA ratings are independent. Reason: {reason}. Topic: {feedback_topic}.')
+    data=eligible.rename(columns={'feedback_id':'Case ID','user_query':'Parent Question','ai_response':'AI Response','question_category':'Topic','Feedback reasons':'Potential analysis reasons'})
+    evidence(data,['Case ID','Parent Question','AI Response','Potential analysis reasons','Topic'],'Case ID',height=190)
 
 def operations(tables,dates,grain):
     _,q,_=filtered(tables,dates);ops=x.operational_demo(q)
@@ -338,12 +338,26 @@ def operations(tables,dates,grain):
         for col in agg:fig.add_scatter(x=agg.index,y=agg[col],name=col,mode='lines+markers')
         chart(f'Technical latency ({grain.lower()}, seconds)',add_latency_reference(fig),height=195,key='latency')
     with b:
-        tokens=ops.groupby('period')[['input_tokens','output_tokens']].sum().reset_index()
-        fig=px.bar(tokens,x='period',y=['input_tokens','output_tokens'],barmode='group',color_discrete_sequence=COLOURS)
-        chart('Resources · token usage',fig,height=195,key='tokens')
+        # Fixed synthetic planning assumption, independent of observed usage.
+        daily_projection=5*(900*x.DEMO_COST_PER_MILLION_INPUT_TOKENS+300*x.DEMO_COST_PER_MILLION_OUTPUT_TOKENS)/1_000_000
+        resource_view=st.segmented_control('Resource view',['Token cost','Token usage'],default='Token cost',key='ops_resource_view',label_visibility='collapsed') or 'Token cost'
+        if resource_view=='Token usage':
+            tokens=ops.groupby('period')[['input_tokens','output_tokens']].sum().reset_index()
+            fig=px.bar(tokens,x='period',y=['input_tokens','output_tokens'],barmode='group',color_discrete_sequence=COLOURS)
+            chart('Resources · token usage',fig,height=165,key='tokens')
+        else:
+            # Planning example based on a fixed five-question day, not observed usage or an approved budget.
+            cost=ops.groupby('period').agg(Actual=('estimated_cost_usd','sum'),Days=('date','nunique')).reset_index()
+            cost['Projected']=cost.Days*daily_projection
+            fig=go.Figure()
+            fig.add_scatter(x=cost.period,y=cost.Actual,name='Illustrative Actual Token Cost',mode='lines+markers',line=dict(color='#2872A5',width=2))
+            fig.add_scatter(x=cost.period,y=cost.Projected,name='Illustrative Projected Token Cost — Pending Business Confirmation',mode='lines+markers',line=dict(color='#D97706',dash='dash',width=2))
+            fig.update_yaxes(tickprefix='US$')
+            chart('Token Cost · Actual vs Projected',fig,height=165,key='token_cost',help_id='SO-V02')
     alerts=pd.DataFrame({'Severity':['Critical','Warning'],'Alerts':[ops.critical_alerts.sum(),ops.warning_alerts.sum()]})
     chart('Service alerts (illustrative)',bars(alerts,'Severity','Alerts',COLOURS[2]),height=115,key='alerts')
-    st.caption(f'Input {ops.input_tokens.sum():,} · Output {ops.output_tokens.sum():,} tokens. Service fixtures are separate from the evaluation dataset. Manual review requirements: KIV pending Post-Ops.')
+    variance=ops.estimated_cost_usd.sum()-len(ops)*daily_projection
+    st.caption(f'Input {ops.input_tokens.sum():,} · Output {ops.output_tokens.sum():,} tokens. Illustrative cost variance: US${variance:+.2f} (estimated actual minus illustrative projection). No approved budget or billing feed is connected; evaluate cost alongside response quality and safety. Service fixtures are separate from the evaluation dataset.')
 
 
 def beta_filters(facts,index):
@@ -459,7 +473,8 @@ def detail_page(detail):
     elif kind=='dictionary':
         metadata=json.loads((APP/'src/metric_dictionary.json').read_text())
         data=pd.DataFrame(metadata['metrics'])
-        binary={'Metric ID':'FQ-BINARY-NEGATIVE','Metric':'Binary negative rating rate','Page':'Parent Feedback','Section':'Rating definitions','Definition':'Negative ratings / (Positive ratings + Negative ratings). General feedback excluded.','Calculation':'Negative / (Positive + Negative)','Numerator':'Negative ratings','Denominator':'Positive + Negative ratings','Status':'Definition only; separate from Negative share','Validation notes':'Default mock: 6/(22+6)=21.4%; Negative share remains 6/32=18.8%. External participant-based studies are not equivalent.'}
+        data=data.loc[~data.get('Metric',pd.Series('',index=data.index)).astype(str).str.contains('general feedback',case=False,na=False)].copy()
+        binary={'Metric ID':'FQ-BINARY-NEGATIVE','Metric':'Negative Rating Rate','Page':"Parents' Feedback",'Section':'Rating definitions','Definition':'Negative Ratings / Total Ratings; only submitted Thumbs Up and Thumbs Down ratings are included.','Calculation':'Negative / (Positive + Negative)','Numerator':'Negative Ratings','Denominator':'Total Ratings','Status':'Prototype definition; rating unit pending validation','Validation notes':'No ratings gives N/A. External participant-based studies may use different denominators.'}
         data=pd.concat([data,pd.DataFrame([binary])],ignore_index=True)
         st.caption('Synthetic preview coverage is not production verification. All A/B/C/D entries are retained; blanks mean unconfirmed.')
         mode=st.selectbox('Reference analysis',['Metric Dictionary','Benchmark References','Recurring-question ranking / all phrases','Feature interest (exploratory)','Conversation quality signals','Portal hourly trend','Beta age × topic','Operational calculation assumptions','Full analytical tables','Journey population summary','Outcome and review definitions'])
@@ -481,7 +496,7 @@ def detail_page(detail):
                 st.markdown(f'[{ref.source_name}]({ref.source_url}) · {ref.verification_status}')
                 if 'feedback_binary_context' in st.session_state:
                     v=st.session_state.feedback_binary_context
-                    st.write(f'Current feedback context: Binary negative rating rate {fraction(v["negative"],v["positive"]+v["negative"])}; Negative share {fraction(v["negative"],v["total"])}. General feedback is included only in Negative share.')
+                    st.write(f'Current feedback context: {v["total"]} submitted ratings; Positive Rating Rate {fraction(v["positive"],v["total"])} and Negative Rating Rate {fraction(v["negative"],v["total"])}.')
         elif mode=='Outcome and review definitions':
             st.dataframe(pd.DataFrame([
                 {'Field':'Direct answer','Definition':'Proposed answerability code: direct substantive response.'},

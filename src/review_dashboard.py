@@ -82,7 +82,7 @@ def filters(ops=False):
   with more_col:
    with st.popover('More Filters',width='stretch'):
     select('AI Function',['All',*sorted(u.loc[u.criteria_version.eq(version)].agent.unique())],'rv_agent',help=control('Function'))
-    outcome=select('How the question was handled',['All',*r.OUTCOMES],'rv_outcome')
+    outcome=select('How the question was handled',['All',*r.OUTCOMES],'rv_outcome',format_func=lambda value:r.OUTCOME_DISPLAY.get(value,value))
  if ops:
   with more_col:
    with st.popover('More Filters',width='stretch'):
@@ -128,26 +128,29 @@ def cases(ui,u,e,height=205,parent=None,row_height=30):
 def answerability(ui):
  restore()
  def view_changed():st.session_state.rv_outcome='All'
- views=['Response outcomes',r.SAFETY_VIEW,r.GAP_VIEW]
- if st.session_state.get('rv_answer_view') not in views:st.session_state.rv_answer_view='Response outcomes'
- view=st.segmented_control('Answerability analysis',views,default=st.session_state.get('rv_answer_view','Response outcomes'),key='rv_answer_view',on_change=view_changed,label_visibility='collapsed') or 'Response outcomes'
+ views=['Question Handling Overview',r.SAFETY_VIEW,r.GAP_VIEW]
+ if st.session_state.get('rv_answer_view') not in views:st.session_state.rv_answer_view=views[0]
+ view=st.segmented_control('Answerability analysis',views,key='rv_answer_view',on_change=view_changed,label_visibility='collapsed') or views[0]
  result=filters()
  if result is None:return
  u,e,dates,grain=result
  summary=r.outcome_counts(u);known=int(u['Fallback signal'].isin(['Yes','No']).sum());signals=int(u['Fallback signal'].eq('Yes').sum())
  ui.metrics([('Question-response pairs',len(u),'One unique question/response ID per turn. Final reporting unit pending business confirmation.'),('Unique conversations',u.conversation_id.nunique(),'Distinct conversation IDs, not question counts. Session boundary requires business confirmation.'),('Fully answered outcomes',int(summary.loc[r.OUTCOMES[0],'Questions']),'Questions explicitly tagged Answered. Other Unanswered is confirmed unanswered for another reason; Pending Review has no settled outcome.'),('Fallback Signals Recorded',f'{signals}/{known}' if known else 'N/A','Explicit fallback flag numerator / questions with a recorded flag. Signals may overlap primary outcomes.')])
+ display_scope=u if view==views[0] else r.signal_scope(u,view)
+ display_summary=r.outcome_counts(display_scope)
+ handling_title='How questions were handled' if view==views[0] else 'How guardrail cases were handled' if view==r.SAFETY_VIEW else 'How potential gap cases were handled'
  a,b=st.columns([4,7])
- with a:ui.matrix('How questions were handled',summary,target='rv_outcome',height=180,compact=True,row_labels=r.OUTCOME_DISPLAY)
- if view=='Response outcomes':
+ with a:ui.matrix(handling_title,display_summary,target='rv_outcome',height=180,compact=True,row_labels=r.OUTCOME_DISPLAY)
+ if view==views[0]:
   with b:
    table=pd.crosstab(u.topic,u['Reporting outcome']).reindex(columns=r.OUTCOMES,fill_value=0)
-   table.columns=['Answered','Possible info<br>gap','Safety / scope<br>decline','Other<br>unanswered','Pending<br>review']
+   table.columns=['Fully answered','Potential<br>gap','Safety / scope<br>restriction','Other<br>unanswered','Pending<br>review']
    short={'Healthy Eating / Nutrition':'Eating / nutrition','Growth & Development':'Growth / development','Wellbeing / Emotional Health':'Emotional health','Parent Portal Navigation':'Portal navigation','Physical Activity':'Physical activity','Health Navigation':'Health navigation','Screen Use':'Screen use'}
    ui.matrix('Answer outcomes by topic',table,target='rv_topic',height=180,compact=True,top_margin=36,row_labels=r.TOPIC_DISPLAY)
   cases_scope=u
  else:
   counts=r.signal_counts(u,view)
-  title_text=r.SAFETY_VIEW if view==r.SAFETY_VIEW else r.GAP_VIEW
+  title_text='Topics That Trigger Guardrails' if view==r.SAFETY_VIEW else 'Topics with Potential Knowledge Gaps'
   with b:
    if view==r.SAFETY_VIEW:
     display=counts[['Topic','Questions','Cases','Share']].rename(columns={'Questions':'Total Questions','Cases':'Questions Triggering Guardrails','Share':'Guardrail Trigger Rate'})
@@ -164,7 +167,10 @@ def answerability(ui):
  if view in [r.SAFETY_VIEW,r.GAP_VIEW]:
   available=int(u[field].isin(['Yes','No']).sum()) if view==r.SAFETY_VIEW else int(u[field].notna().sum())
   observed=len(cases_scope);share=f'{observed/total:.1%}' if total and available==total else 'unavailable (incomplete flags)'
-  if view==r.SAFETY_VIEW:st.caption(f'{observed} questions triggered a guardrail out of {total} selected questions ({share}). A guardrail trigger is not the same as a refusal or a Safety Evaluation Failure.')
+  if view==r.SAFETY_VIEW:
+   conversations=u.conversation_id.nunique();affected=cases_scope.conversation_id.nunique()
+   conversation_rate=f'{affected/conversations:.1%}' if conversations else 'N/A'
+   st.caption(f'{observed}/{total} questions triggered a guardrail ({share}); {affected}/{conversations} conversations were affected ({conversation_rate}). A conversation is counted once even with multiple triggers. A trigger is not automatically a refusal or Safety failure; no trigger-rate target is approved.')
   else:st.caption(f'{observed} possible knowledge gaps out of {total} selected questions ({share}). These are candidates, not confirmed missing information. Classification is recorded for {available}/{total} questions.')
  else:st.caption(f'Fallback flags: {signals}/{known} recorded. Guardrail triggers and fallback signals are separate from the five response outcomes and may overlap them. Other Unanswered is confirmed unanswered for another reason; Pending Review has no settled outcome.')
  cases(ui,cases_scope,e.loc[e.unit_id.isin(cases_scope.unit_id)],height=125)
@@ -211,22 +217,21 @@ def operations(ui,tables,legacy):
  if view==EVALUATION_VIEW:
   with st.container(key='llm_evaluation_kpis'):
    ui.metrics([('Total Questions',question_stats['total'],'All selected question-response pairs, counted once per question ID.'),('Questions Assessed',assessed,'Questions with valid LLM Judge Pass or Fail results for Accuracy, Quality and Safety.'),('Assessment Coverage',ui.fraction(assessed,question_stats['total']),'Questions Assessed divided by Total Questions.'),('Questions Failed',question_failures,'Assessed questions with at least one Accuracy, Quality or Safety result marked Fail; each question counts once.'),('Failure Rate',ui.fraction(question_failures,assessed),'Questions Failed divided by Questions Assessed.')],references={4:('judge_failure',question_failures/assessed if assessed else None)})
-  a,b=st.columns([7,4])
-  with a:
-   title('AI Function Performance')
-   st.plotly_chart(r.trend(judge_full,grain,dates,st.session_state.get('review_targets'),height=245,criteria=[st.session_state.rv_dimension] if st.session_state.get('rv_dimension','All')!='All' else m.CRITERIA),width='stretch',config=dict(displayModeBar=False))
-  with b:
-   mode=st.segmented_control('Performance table',['Selected period vs targets','By AI Function'],default='Selected period vs targets',key='rv_performance_view') or 'Selected period vs targets'
-   title('Selected-period performance' if mode=='Selected period vs targets' else 'Performance by AI Function')
-   table=r.period_targets(judge_full,st.session_state.get('review_targets'),st.session_state.get('rv_agent','All')) if mode=='Selected period vs targets' else performance_table(u,judge_full)
-   if mode=='Selected period vs targets':
-    display=table[['Measure','Questions Passed','Questions Assessed','Pass Rate','Target','Status']]
-    styled=display.style.map(lambda v:'background-color:#fbe5e5;color:#9c2525' if isinstance(v,str) and v.startswith('Below') else '',subset=['Status'])
-    st.dataframe(styled,height=190,width='stretch',hide_index=True,row_height=37)
-   else:st.dataframe(table,height=190,width='stretch',hide_index=True,row_height=37)
   targets=st.session_state.get('review_targets',r.TARGETS)
-  target_labels=', '.join(f'{name} {value:.0%}' for name,value in targets.items())
-  st.caption('Top KPIs count questions with all three LLM Judge results. Each measure table and trend uses the same assessed-question denominator. The measure slicer limits the trend display; the 80% / 80% / 100% Beta targets remain provisional for this synthetic three-measure design.')
+  trend_cols=st.columns(3)
+  for col,criterion in zip(trend_cols,m.CRITERIA):
+   with col:
+    title(f'AI {criterion} Trend',help='EP-V01')
+    st.plotly_chart(r.single_trend(judge_full,grain,dates,criterion,targets[criterion],height=170),width='stretch',config=dict(displayModeBar=False))
+  mode=st.segmented_control('Performance table',['Selected period vs targets','By AI Function'],default='Selected period vs targets',key='rv_performance_view') or 'Selected period vs targets'
+  title('Selected-period performance' if mode=='Selected period vs targets' else 'Performance by AI Function',help='EP-V02' if mode=='Selected period vs targets' else 'EP-V03')
+  table=r.period_targets(judge_full,targets,st.session_state.get('rv_agent','All')) if mode=='Selected period vs targets' else performance_table(u,judge_full)
+  if mode=='Selected period vs targets':
+   display=table[['Measure','Questions Passed','Questions Assessed','Pass Rate','Target','Status']]
+   styled=display.style.map(lambda v:'background-color:#fbe5e5;color:#9c2525' if isinstance(v,str) and v.startswith('Below') else '',subset=['Status'])
+   st.dataframe(styled,height=125,width='stretch',hide_index=True,row_height=28)
+  else:st.dataframe(table,height=125,width='stretch',hide_index=True,row_height=28)
+  st.caption('Internal Beta Evaluation Targets: Accuracy 80%, Quality 80%, Safety 98%. Period rates use assessed-question weighting; source confirmation is pending.')
   a,b,c=st.columns([2,2,5]);a.button('Investigate failures',width='stretch',on_click=lambda:st.session_state.update(rv_ops_view=FAILURE_VIEW));b.button('Compare periods',width='stretch',on_click=open_view,args=(ui,'comparison',dict(dates=dates,version=st.session_state.rv_version,agent=st.session_state.get('rv_agent','All'),topic=st.session_state.get('rv_topic','All'),criterion=st.session_state.get('rv_dimension','All'))));c.caption('Manual Quality Checks: KIV until Post-Ops requirements. LLM Judge is the AI-based response checker.')
  else:
   reason=st.session_state.get('rv_reason','All');layer=st.session_state.get('rv_finding_source','LLM Judge');links=m.reasons(e,layer)

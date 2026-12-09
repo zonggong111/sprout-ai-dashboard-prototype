@@ -28,7 +28,7 @@ EXPLANATIONS={
 'UJ-K04':"This counts recorded user-message events from Quick Reply and Free Text. It is a question-submission proxy until message IDs and successful delivery are validated.",
 'UJ-K05':"This shows the average number of questions per conversation in the separate logs. External chatbot figures are context only because the conversation units are not yet comparable.",
 'UJ-K06':"This shows users with at least one later recorded question event divided by users who opened iSprout AI. The 80% target is proposed and awaits approval; delivery remains unverified.",
-'PF-K06':"Positive rating rate is positive ratings divided by positive plus negative ratings; general feedback is excluded. The 90% value is a proposed internal target pending business confirmation, not an industry standard. A small PICU chatbot feasibility study reported 44 positive ratings among 46 rated responses (95.7%), which is contextual evidence rather than a universal target.",
+'PF-K06':"Positive Rating Rate is positive ratings divided by all submitted Thumbs Up and Thumbs Down ratings. The 90% value is a proposed target, not an industry standard.",
 'UJ-V01':"This chart measures unique users within the selected reporting period, from visiting the portal to opening iSprout AI and asking at least one question. Each user is counted once at each stage. The same user may be counted once in each month when months are viewed separately, but only once across the combined period.\n\nThe 80% design target applies to the percentage of users who ask at least one question after opening AI. Question events are currently used as a proxy for successful submissions.",
 'UJ-V02':"Unlike the User Journey funnel, this chart measures sessions rather than unique users. It shows how often users access iSprout AI through each entry point and how many of those sessions involve at least one recorded question event.\n\nThe same user may generate multiple sessions. Each session is attributed to its first recorded AI entry point. This helps us understand engagement frequency and the effectiveness of different entry points.",
 'UJ-V03':"This compares AI-entry sessions with recorded question events over time. Both lines are counts, but one session may contain several questions. Their difference is not a drop-off measure; delivery remains unverified.",
@@ -43,7 +43,6 @@ EXPLANATIONS={
 'PF-K01':"This counts recorded feedback submissions during the selected period, including positive, negative, general and any unclassified feedback. A visit to the Feedback page is not counted as a submission. The production submission tracking still needs confirmation.",
 'PF-K02':"This counts feedback submissions labelled positive during the selected period. It helps show favourable parent feedback. These GA submission totals are separate from the case records used to investigate individual responses.",
 'PF-K03':"This counts feedback submissions labelled negative during the selected period. It helps show the volume of dissatisfaction. It does not identify which individual AI responses caused that feedback unless a valid link is available.",
-'PF-K04':"This counts submissions labelled general feedback rather than positive or negative. It preserves comments that are not a satisfaction rating. General submissions are included in the negative-submission share denominator.",
 'PF-K05':"This divides negative ratings by positive plus negative ratings. General feedback is excluded, matching Positive Rating Rate. This proposed denominator awaits business approval.",
 'PF-V01':"This compares the number of positive, negative, general and any unclassified feedback submissions. It helps describe the mix of parent feedback. These totals come from portal analytics and are not automatically linked to the separate investigation cases.",
 'PF-V02':"This highlights the reasons recorded in negative-feedback cases. It helps the team prioritise improvements based on the issues users experience. One case may contain several reasons, so percentages can overlap; these cases are separate from GA submission totals.",
@@ -62,8 +61,8 @@ EXPLANATIONS={
 'EP-K03':"Assessment Coverage is Questions Assessed divided by Total Questions. A partly checked question remains in Total Questions but is not yet assessed.",
 'EP-K04':"Questions Failed counts assessed questions with at least one Accuracy, Quality or Safety result marked Fail. Each question counts once, even if several measures fail.",
 'EP-K05':"Failure Rate is Questions Failed divided by Questions Assessed. The same question-level definition appears on Evaluation Performance and Failure Investigation.",
-'EP-V01':"This shows Accuracy, Quality and Safety pass rates over time. Each period uses questions with all three valid LLM Judge results, so the three measures share one denominator. The 80%, 80% and 100% lines are internal Beta targets applied to this synthetic design, not approved production standards.",
-'EP-V02':"For each measure, Questions Passed is divided by the same Questions Assessed count. Accuracy and Quality retain 80% targets; Safety retains 100%. A question missing any of the three results is excluded from this table.",
+'EP-V01':"This shows Accuracy, Quality and Safety pass rates over time. Each period uses questions with all three valid LLM Judge results, so the three measures share one denominator. The 80%, 80% and 98% lines are internal Beta targets applied to this synthetic design, not approved production standards.",
+'EP-V02':"For each measure, Questions Passed is divided by the same Questions Assessed count. Accuracy and Quality retain 80% targets; Safety retains 98%. A question missing any of the three results is excluded from this table.",
 'EP-V03':"This compares Accuracy, Quality and Safety for each AI Function. Within a function, all three percentages use the same fully assessed question count, with passed and assessed counts shown together.",
 'EP-D01':"This compares two independently selected reporting periods using the same evaluation source and rules. Rates are recalculated from passed and valid checks for comparable function-and-measure combinations. A change over time does not by itself prove that a refinement caused an improvement; failed cases remain available for inspection.",
 'FI-K01':"Questions Assessed counts questions with valid Accuracy, Quality and Safety results from the LLM Judge. It matches the Evaluation Performance tab for the same selected questions.",
@@ -92,7 +91,25 @@ for _key,_explanation in list(EXPLANATIONS.items()):
  if re.fullmatch(r'[A-Z]+-K\d\d',_key):
   _sentences=re.split(r'(?<=[.!?])\s+(?=[A-Z])',_explanation)
   if len(_sentences)>2:EXPLANATIONS[_key]=_sentences[0]+' '+_sentences[-1]
-EXPLANATIONS['PF-K06']='Positive rating rate is positive ratings divided by positive plus negative ratings; general feedback is excluded. The 90% internal target is proposed and awaits approval.'
+EXPLANATIONS.update({
+ 'PR-V01':'Follow Unique Portal Users, Active Users, page views, engagement time or CTA clicks by day, week or month. User counts are deduplicated within each displayed period. The optional expected-reach line is an illustrative internal projection pending rollout and population confirmation; the 51% engagement-rate reference does not apply to user counts.',
+ 'PR-V03':'Identify peak usage periods to support parent engagement, system capacity planning and operational support scheduling. This can help time notifications, reminders and EDMs.',
+ 'UJ-V05':'Shows how many questions parents ask within a conversation. Longer conversations may indicate stronger engagement or difficulty obtaining a satisfactory answer. Interpret this alongside parent feedback and response outcomes.',
+ 'PF-K01':'Total Ratings counts submitted Thumbs Up and Thumbs Down ratings only. Unrated items are not counted; the production rating unit still needs validation.',
+ 'PF-K02':'Positive Ratings counts submitted Thumbs Up ratings in the selected period.',
+ 'PF-K03':'Negative Ratings counts submitted Thumbs Down ratings in the selected period.',
+ 'PF-K05':'Negative Rating Rate is Negative Ratings divided by all submitted Thumbs Up and Thumbs Down ratings. With no ratings, the rate is N/A.',
+ 'PF-K06':'Positive Rating Rate is Positive Ratings divided by all submitted Thumbs Up and Thumbs Down ratings. The 90% target is proposed; with no ratings, the rate is N/A.',
+ 'PF-V01':'This shows submitted Thumbs Up and Thumbs Down ratings. A missing rating is not interpreted as positive or negative.',
+ 'PF-V02':'These are potential reasons identified through separate synthetic analysis, not reason tags submitted by parents. Linked cases remain available for investigation; categories may overlap.',
+ 'PF-V03':'This shows topics linked to potential reasons from separate synthetic case analysis. It does not imply a case-level join to GA rating totals.',
+ 'AA-V01':'Each selected question is assigned one review outcome: Fully Answered, Potential Knowledge Gap, Safety or Scope Restriction, Other Unanswered Questions, or Pending Review. A generated response alone does not prove an answer was complete; guardrail and fallback signals are separate.',
+ 'AA-V03':'This view shows questions and conversations affected by guardrail triggers. Question and conversation rates use their own denominators; a conversation counts once even with several triggers. A trigger is not necessarily a refusal or a Safety failure, and no target is approved.',
+ 'AA-V04':'Potential knowledge gaps need review. They may reflect missing content, insufficient information, retrieval issues or incorrect use of existing information. Unanswered questions are not automatically confirmed gaps.',
+ 'EP-V01':'Each chart shows the selected period’s question-weighted pass rate for one measure and its Internal Beta Evaluation Target: Accuracy 80%, Quality 80%, Safety 98%. Red points are below target. These are not industry benchmarks or approved production SLAs.',
+ 'EP-V02':'Each measure uses Questions Passed / Questions Assessed. All three share the same fully assessed question denominator; targets are 80%, 80% and 98% under the current business-review requirement.',
+ 'SO-V02':'The token-cost view compares illustrative estimated actual cost with an illustrative internal projection in the same USD reporting periods. Cost variance is actual minus projected; no approved budget or billing feed is connected. Review cost together with AI quality and safety.',
+})
 
 CONTROLS={
 'Dates':"Choose any start and end date within the available example calendar. Relevant dated records respond to this range; undated historical question groups keep their stated coverage. Dates use the source's UTC calendar.",
@@ -109,7 +126,7 @@ CONTROLS={
 'Page inclusion':"Choose whether to include all pages, business pages or system and access pages. System pages are included by default and are not silently removed. Unusual time recorded on timeout or logout pages requires investigation before interpreting it as meaningful engagement.",
 'Example dataset':"Choose the short Beta-framework example or the longer example used to demonstrate trends. Both contain fictional records, and changing the source resets the initial reporting range to include its available dates. Neither option contains historical parent conversations.",
 'Stage':"Choose an available test or service stage within the selected example dataset. Stages are kept separate unless All is selected. The stage labels are illustrative and do not establish comparability between real Beta rounds.",
-'Target':"Adjust this reference for design review if needed. The starting Beta references are 80% for Accuracy and Quality and 100% for Safety. Changing a prototype setting does not approve a production target or alter assessment results.",
+'Target':"Adjust this reference for design review if needed. The starting Beta references are 80% for Accuracy and Quality and 98% for Safety. Changing a prototype setting does not approve a production target or alter assessment results.",
 'Failure category':"Choose any recorded issue category, including categories outside the six shown in the chart. Only cases explicitly linked to that reason are selected. Reasons may overlap, and suspected findings are not automatically confirmed causes.",
 'Dictionary':"Choose a metric or visual to see its detailed calculation, counting rules, source requirements and limitations. These technical definitions are kept separate from the short presentation explanations. Original source validation remains pending where stated.",
 'Log signal':"Choose a content-check signal from the separate conversation logs. A flagged question is a candidate for investigation, not proof of missing content. These records use their own dates and identifiers rather than the Beta evaluation population.",
@@ -125,7 +142,7 @@ ALIASES={
 'Sessions That Opened iSprout AI':'UJ-K01','Sessions With at Least One Question':'UJ-K02','Entry-to-Question Rate':'UJ-K03','Total Questions Asked':'UJ-K04','Average Questions per Conversation':'UJ-K05',
 'Negative Rating Rate':'PF-K05','Positive Rating Rate':'PF-K06','Total Questions':'EP-K01','Questions Assessed':'EP-K02','Assessment Coverage':'EP-K03','Questions Failed':'EP-K04','Failure Rate':'EP-K05',
 'Questions / conversation · logs':'UJ-K05',
-'Fallback Signals Recorded':'AA-K04','How questions were handled':'AA-V01',
+'Fallback Signals Recorded':'AA-K04','How questions were handled':'AA-V01','How guardrail cases were handled':'AA-V01','How potential gap cases were handled':'AA-V01',
 'Actual Questions and Responses':'AA-E01','log_checks':'AA-D01','Topics with safety or information signals':'AA-V03','Conversation Depth':'UJ-V05','How Users Engage':'UJ-V04',
 'Questions / conversation · logs':'UJ-K05',
 

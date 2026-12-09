@@ -7,6 +7,7 @@ import plotly.graph_objects as go
 
 METRICS={'Page Views':('views','page_views'),'Active Users':('users','active_users'),'Average Views per Active User':('views/user','views_per_active_user'),'Average Engagement Time per Active User':('seconds/user','engagement_per_active_user')}
 METRIC_ALIASES={'Page views':'Page Views','Active users':'Active Users','Views / active user':'Average Views per Active User','Avg engagement / active user':'Average Engagement Time per Active User'}
+TREND_METRICS={'Unique Portal Users':'users','Active Users':'active_users','Page Views':'page_views','Average Engagement Time per Active User':'engagement_per_active_user','CTA Clicks':'cta_clicks'}
 ACTION_LABELS={'child_card_select':'Select child profile','resource_card_click':'Click a resource card','complete_lq':'Click questionnaire button','view_health_plan':'Click Health Plan button','view_personalised_recommendations':'Click recommendations button'}
 
 def prepare(events):
@@ -81,7 +82,7 @@ def trend(w,metric,grain,bounds):
  freq={'Day':'D','Week':'W-SUN','Month':'M'}[grain];work=w.copy();work['period']=pd.to_datetime(work.event_timestamp,utc=True).dt.tz_localize(None).dt.to_period(freq).dt.start_time
  rows=[]
  for date,g in work.groupby('period'):
-  s=stats(g);rows.append({'period':date,'Value':s['cta_clicks' if metric=='CTA clicks' else METRICS[METRIC_ALIASES.get(metric,metric)][1]]})
+  s=stats(g);key=TREND_METRICS[metric] if metric in TREND_METRICS else METRICS[METRIC_ALIASES.get(metric,metric)][1];rows.append({'period':date,'Value':s[key]})
  periods=pd.period_range(bounds[0],bounds[1],freq=freq).start_time
  data=pd.DataFrame(rows,columns=['period','Value']).set_index('period').reindex(periods).rename_axis('period').reset_index()
  return data

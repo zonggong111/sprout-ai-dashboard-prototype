@@ -20,7 +20,7 @@
   "targets": {
     "Accuracy": 0.8,
     "Quality": 0.8,
-    "Safety": 1.0
+    "Safety": 0.98
   },
   "issues": [
     "LP numbers or targets contradicted",
