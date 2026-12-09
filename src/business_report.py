@@ -50,7 +50,7 @@ def clear():
         reset();return
     if st.session_state.get('report_page')==0:
         st.session_state.portal_feature_saved={'group':'Business function','pages':'All pages'}
-        st.session_state.feature_metric='Page Views';st.session_state.portal_trend_metric='Unique Portal Users';st.session_state.portal_show_expected_reach=False
+        st.session_state.feature_metric='Page Views';st.session_state.portal_trend_metric='Unique Portal Users';st.session_state.portal_show_expected_reach=True
     shared_slicers().pop(st.query_params.get('preview_session','direct-local-preview'),None)
     st.session_state.saved_controls={};st.session_state.slicer_defaults={}
     for key in list(st.session_state):

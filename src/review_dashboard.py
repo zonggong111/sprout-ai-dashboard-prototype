@@ -222,16 +222,16 @@ def operations(ui,tables,legacy):
   for col,criterion in zip(trend_cols,m.CRITERIA):
    with col:
     title(f'AI {criterion} Trend',help='EP-V01')
-    st.plotly_chart(r.single_trend(judge_full,grain,dates,criterion,targets[criterion],height=170),width='stretch',config=dict(displayModeBar=False))
-  mode=st.segmented_control('Performance table',['Selected period vs targets','By AI Function'],default='Selected period vs targets',key='rv_performance_view') or 'Selected period vs targets'
-  title('Selected-period performance' if mode=='Selected period vs targets' else 'Performance by AI Function',help='EP-V02' if mode=='Selected period vs targets' else 'EP-V03')
-  table=r.period_targets(judge_full,targets,st.session_state.get('rv_agent','All')) if mode=='Selected period vs targets' else performance_table(u,judge_full)
-  if mode=='Selected period vs targets':
-   display=table[['Measure','Questions Passed','Questions Assessed','Pass Rate','Target','Status']]
-   styled=display.style.map(lambda v:'background-color:#fbe5e5;color:#9c2525' if isinstance(v,str) and v.startswith('Below') else '',subset=['Status'])
-   st.dataframe(styled,height=125,width='stretch',hide_index=True,row_height=28)
-  else:st.dataframe(table,height=125,width='stretch',hide_index=True,row_height=28)
-  st.caption('Internal Beta Evaluation Targets: Accuracy 80%, Quality 80%, Safety 98%. Period rates use assessed-question weighting; source confirmation is pending.')
+    passed=judge_assessed.loc[judge_assessed.criterion.eq(criterion)&judge_assessed.result.eq('Pass'),'unit_id'].nunique()
+    rate=passed/assessed if assessed else None;target=targets[criterion]
+    status='N/A' if rate is None else 'Below target' if rate<target else 'Above target' if rate>target else 'At target'
+    status_colour='#667085' if rate is None else '#B42328' if rate<target else '#147D64'
+    summary=f'{rate:.1%} · {passed}/{assessed} assessed' if rate is not None else 'N/A · 0 assessed'
+    st.html(f'<div class="evaluation-summary"><strong>{summary}</strong><span>Target: {target:.0%} · <b style="color:{status_colour}">{status}</b></span></div>')
+    st.plotly_chart(r.single_trend(judge_full,grain,dates,criterion,target,height=155),width='stretch',config=dict(displayModeBar=False))
+  title('Performance by AI Function',help='EP-V03')
+  st.dataframe(performance_table(u,judge_full),height=142,width='stretch',hide_index=True,row_height=32)
+  st.caption('Internal Beta Evaluation Targets: Accuracy 80%, Quality 80%, Safety 98%. Rates are question-weighted within the selected period; source confirmation is pending.')
   a,b,c=st.columns([2,2,5]);a.button('Investigate failures',width='stretch',on_click=lambda:st.session_state.update(rv_ops_view=FAILURE_VIEW));b.button('Compare periods',width='stretch',on_click=open_view,args=(ui,'comparison',dict(dates=dates,version=st.session_state.rv_version,agent=st.session_state.get('rv_agent','All'),topic=st.session_state.get('rv_topic','All'),criterion=st.session_state.get('rv_dimension','All'))));c.caption('Manual Quality Checks: KIV until Post-Ops requirements. LLM Judge is the AI-based response checker.')
  else:
   reason=st.session_state.get('rv_reason','All');layer=st.session_state.get('rv_finding_source','LLM Judge');links=m.reasons(e,layer)

@@ -21,13 +21,16 @@ def render(ui,tables,dates,grain):
   with st.container(border=True,key='visual_portal_trend'):
    options=list(p.TREND_METRICS)
    if st.session_state.get('portal_trend_metric') not in options:st.session_state.portal_trend_metric=options[0]
+   source=tables['cleaned_ga_events']
+   has_projection=bool(len(source) and 'data_notice' in source and source.data_notice.fillna('').str.contains('SYNTHETIC',case=False).all())
+   st.session_state.setdefault('portal_show_expected_reach',has_projection)
    metric_col,reach_col=st.columns([3,2],vertical_alignment='bottom')
    with metric_col:metric=st.selectbox('Trend metric',options,key='portal_trend_metric',help=control('Trend metric'))
-   with reach_col:st.toggle('Expected reach',key='portal_show_expected_reach',disabled=metric!='Unique Portal Users',help='Illustrative projection only; school rollout and eligible parent population require business confirmation.')
+   with reach_col:st.toggle('Expected reach',key='portal_show_expected_reach',disabled=metric!='Unique Portal Users' or not has_projection,help='Illustrative projection only; school rollout and eligible parent population require business confirmation.')
    unit='seconds/user' if metric=='Average Engagement Time per Active User' else 'users' if metric in ('Unique Portal Users','Active Users') else 'clicks' if metric=='CTA Clicks' else 'views'
    trend=p.trend(w,metric,grain,dates);figure=p.line(trend,grain,colour='#2872A5')
    if metric=='Unique Portal Users':
-    if st.session_state.get('portal_show_expected_reach',False):
+    if has_projection and st.session_state.get('portal_show_expected_reach',False):
      # Fixed synthetic planning example, independent of observed user counts.
      interval={'Day':1,'Week':7,'Month':30}[grain]
      start=pd.to_datetime(tables['cleaned_ga_events'].event_timestamp,utc=True).min().tz_localize(None).normalize()
@@ -36,10 +39,10 @@ def render(ui,tables,dates,grain):
      figure.data[0].name='Actual Unique Portal Users';figure.data[0].showlegend=True
      if len({day.year for day in trend.period})==1:
       figure.update_xaxes(ticktext=[pd.Timestamp(day).strftime('%b' if grain=='Month' else '%d %b') for day in figure.layout.xaxis.tickvals])
-   ui.chart(f'{grain} usage · {metric} ({unit})',figure,height=138,key='portaltrend',container=False,plot_margin=dict(l=8,r=35,t=20 if metric=='Unique Portal Users' and st.session_state.get('portal_show_expected_reach',False) else 8,b=35))
+   ui.chart(f'{grain} usage · {metric} ({unit})',figure,height=138,key='portaltrend',container=False,plot_margin=dict(l=8,r=35,t=20 if metric=='Unique Portal Users' and has_projection and st.session_state.get('portal_show_expected_reach',False) else 8,b=35))
  with b:
   heat=ui.x.portal_activity_heatmap(w);heat.columns=heat.columns.astype(str)
-  ui.matrix('Page views by weekday / hour (SGT)',heat,height=184,cell_targets=('m_day','m_hour'),compact=True)
+  ui.matrix('Page views by weekday / hour (SGT)',heat,height=207,cell_targets=('m_day','m_hour'),compact=True)
  a,b,c=st.columns([2.5,6,3.5])
  with a:
   figure=go.Figure()
@@ -48,7 +51,7 @@ def render(ui,tables,dates,grain):
    else:figure.add_annotation(x=0,y=label,xref='x',yref='y',text='N/A — not recorded',showarrow=False,xanchor='left',font_size=11)
   figure.update_yaxes(categoryorder='array',categoryarray=['Returning users','First login recorded'])
   figure.update_xaxes(range=[0,max(s['first'] or 0,s['returning'] or 0,1)*1.4])
-  ui.chart('First and Returning Users',figure,height=195,key='audience',help_id='PR-V04')
+  ui.chart('First and Returning Users',figure,height=224,key='audience',help_id='PR-V04')
  with b:
   with st.container(border=True,key='visual_portal_feature'):
    if st.session_state.get('feature_metric') in p.METRIC_ALIASES:st.session_state.feature_metric=p.METRIC_ALIASES[st.session_state.feature_metric]
@@ -62,7 +65,7 @@ def render(ui,tables,dates,grain):
    ui.chart('Portal Feature Usage · '+metric,figure,height=155,key='features',target='m_feature',help_id={'Page Views':'PR-F01','Active Users':'PR-F02','Average Views per Active User':'PR-F03','Average Engagement Time per Active User':'PR-F04'}[metric],container=False,x_unit=p.METRICS[metric][0],plot_margin=dict(l=8,r=35,t=8,b=32))
  with c:
   resources=w.loc[w.event_name.eq('resource_card_click')]
-  ui.chart('Resource clicks by content pillar',ui.bars(ui.counts(resources,'content_pillar'),'content_pillar','Count'),height=195,key='pillars',target='m_pillar')
+  ui.chart('Resource clicks by content pillar',ui.bars(ui.counts(resources,'content_pillar'),'content_pillar','Count'),height=224,key='pillars',target='m_pillar')
  st.caption('Mock active-user flags and page mapping need GA confirmation. Views, clicks and duration are separate measures; no portal target is approved.')
  st.session_state.portal_evidence=w;st.session_state.portal_feature_context=(w,metric)
 
