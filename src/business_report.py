@@ -51,6 +51,7 @@ def clear():
     if st.session_state.get('report_page')==0:
         st.session_state.portal_feature_saved={'group':'Business function','pages':'All pages'}
         st.session_state.feature_metric='Page Views';st.session_state.portal_trend_metric='Unique Portal Users';st.session_state.portal_show_expected_reach=True
+        st.session_state.portal_feature_user_type='All Users';st.session_state.portal_feature_activity='Unique users';st.session_state.portal_exclude_mandatory=True
     shared_slicers().pop(st.query_params.get('preview_session','direct-local-preview'),None)
     st.session_state.saved_controls={};st.session_state.slicer_defaults={}
     for key in list(st.session_state):
@@ -162,7 +163,7 @@ def evidence(data,columns,id_column,title='Case evidence',height=185):
         identity=hashlib.sha256('|'.join(data[id_column].astype(str)).encode()).hexdigest()[:12]
         selection_state=st.dataframe(data[cols],height=height,width='stretch',hide_index=True,
             on_select='rerun',selection_mode='single-row-required',key=f'evidence_{st.session_state.report_page}_{st.session_state.get("report_epoch",0)}_{identity}',
-            column_config={c:st.column_config.TextColumn({'topic':'Topic','subtopic':'Specific theme','agentAttribution':'Agent','finalResponseOutcome':'Response outcome','guardrailHandlingResult':'Handling result','knowledgeGapCandidateFlag':'Potential gap flag'}.get(c,c),width=({'Case ID':95,'Parent Question':180,'AI Response':220,'Topic':140}.get(c,120) if st.session_state.report_page==2 else 'large' if c in ('Parent Question','AI Response','Representative question') else 'medium')) for c in cols})
+            column_config={c:st.column_config.TextColumn({'topic':'Topic','subtopic':'Specific theme','agentAttribution':'Agent','finalResponseOutcome':'Response outcome','guardrailHandlingResult':'Handling result','knowledgeGapCandidateFlag':'Potential gap flag'}.get(c,c),width=({'Case ID':85,'Parent Question':210,'AI Response':300,'Topic':130}.get(c,120) if st.session_state.report_page==2 else 'large' if c in ('Parent Question','AI Response','Representative question') else 'medium')) for c in cols})
         rows=selection_state.selection.rows
         chosen=data.iloc[rows[0]].to_dict() if rows and rows[0]<len(data) else None
         action.button('Open case details',key=f'open_case_{chosen[id_column] if chosen else "none"}',disabled=chosen is None,width='stretch',on_click=open_detail,args=('case',chosen))
@@ -268,12 +269,14 @@ def needs(tables,dates,grain):
     scoped=q if topic=='All' else q.loc[q.primary_topic.eq(topic)]
     repeated=tables['repeated_question_clusters'].copy()
     if topic!='All':repeated=repeated.loc[repeated.primary_topic.eq(topic)]
-    metrics([('Total Questions Asked',len(scoped),'Question records within selected dates and topic, counted once each.'),('Common Question Groups',len(repeated),'Illustrative similar-meaning groups in the undated export. Dates cannot filter these historical group counts.'),('Questions with Similar Meaning',int(repeated.number_of_similar_questions.sum()),'Sum of illustrative group memberships, not a distinct question-ID total; groups may overlap.')])
+    metrics([('Questions Available for Topic Analysis',len(scoped),'Dated backend question records with a topic in the selected scope. This population differs from GA question-submission events on Page 2.'),('Common Question Groups',len(repeated),'Illustrative similar-meaning groups in the undated historical export. The reporting date does not filter this group count.'),('Questions with Similar Meaning',int(repeated.number_of_similar_questions.sum()),'Sum of memberships in the undated historical groups, not unique question IDs; groups can overlap and do not follow the date filter.')])
     a,b=st.columns([5,7])
     with a:chart('What Parents Ask About Most',bars(counts(q,'primary_topic').nlargest(8,'Count'),'primary_topic','Count'),height=195,key='topics',target='m_topic')
     with b:
         top=repeated.nlargest(5,'number_of_similar_questions')
         fig=bars(top,'representative_question','number_of_similar_questions');fig.update_traces(customdata=top.sort_values('number_of_similar_questions')[['representative_question']])
+        display={'Can you explain: what can I do if my child refuses vegetables?':'What if my child refuses vegetables?'}
+        fig.update_yaxes(ticktext=[display.get(str(value),str(value)) for value in fig.layout.yaxis.tickvals],tickfont=dict(size=11))
         chart('Frequently Asked Questions',fig,height=195,key='clusters',target='m_cluster',axis='customdata')
     a,b=st.columns([4,8])
     with a:
@@ -288,8 +291,8 @@ def needs(tables,dates,grain):
             ids={item.strip() for value in found.get('query_ids',pd.Series(dtype=str)).astype(str) for item in value.split('|')}
             data=data.loc[data.query_id.isin(ids)]
         data=data.rename(columns={'query_id':'Case ID','user_query':'Parent Question','ai_response':'AI Response','primary_topic':'Topic'})
-        evidence(data,['Case ID','Parent Question','AI Response','Topic'],'Case ID','Question & Response Details',height=220)
-    st.caption('Topic charts and question records follow reporting dates. Recurring groups cover historical records without source dates. Content checks remain under Answerability.')
+        evidence(data,['Case ID','Parent Question','AI Response','Topic'],'Case ID','Question & Response Details',height=230)
+    st.caption('Topic records use dated backend questions (101 in the full mock range); Page 2 counts GA question events (116). Undated similar-meaning groups remain all-history. Full question and response text is available in Open case details.')
 
 
 def feedback(tables,dates):

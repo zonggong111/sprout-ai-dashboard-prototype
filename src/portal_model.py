@@ -1,5 +1,4 @@
 """Traceable synthetic GA requirements models, never a production GA adapter."""
-import hashlib
 from functools import lru_cache
 from pathlib import Path
 import pandas as pd
@@ -8,6 +7,9 @@ import plotly.graph_objects as go
 METRICS={'Page Views':('views','page_views'),'Active Users':('users','active_users'),'Average Views per Active User':('views/user','views_per_active_user'),'Average Engagement Time per Active User':('seconds/user','engagement_per_active_user')}
 METRIC_ALIASES={'Page views':'Page Views','Active users':'Active Users','Views / active user':'Average Views per Active User','Avg engagement / active user':'Average Engagement Time per Active User'}
 TREND_METRICS={'Unique Portal Users':'users','Active Users':'active_users','Page Views':'page_views','Average Engagement Time per Active User':'engagement_per_active_user','CTA Clicks':'cta_clicks'}
+MANDATORY_EVENTS={'consent_submit','consent_submission','accept_terms','onboarding_consent'}
+NATIVE_FEATURES={'Lifestyle questionnaire','Wellbeing snapshot','Health Plan','Learning resources','Feedback','Account and child access'}
+PASSIVE_FEATURES={'Home and child dashboard','iSprout AI chat','System and access'}
 ACTION_LABELS={'child_card_select':'Select child profile','resource_card_click':'Click a resource card','complete_lq':'Click questionnaire button','view_health_plan':'Click Health Plan button','view_personalised_recommendations':'Click recommendations button'}
 
 def prepare(events):
@@ -17,13 +19,11 @@ def prepare(events):
   w=w.merge(flags[['user_id_anonymised','session_id','is_engaged_session','is_returning_session']],on=['user_id_anonymised','session_id'],how='left',validate='many_to_one')
  for legacy in ['complete_lq','view_health_plan','view_personalised_recommendations']:
   mask=w.event_name.eq(legacy);w.loc[mask,'cta_label']=legacy;w.loc[mask,'event_name']='cta_click'
- # Explicit synthetic flag used to exercise the proposed Active Users design.
- # It is not a GA qualification rule and is never added to unlabelled/real input.
- if 'is_active_user' in w:
-  w['active_user_design']=w.is_active_user.map(lambda v:v if isinstance(v,bool) else str(v).lower()=='true' if pd.notna(v) else pd.NA).astype('boolean')
- elif 'data_notice' in w and w.data_notice.fillna('').str.contains('SYNTHETIC',case=False).all():
-  users=sorted(w.user_id_anonymised.dropna().unique());flags={u:int(hashlib.sha256(str(u).encode()).hexdigest()[:8],16)%5!=0 for u in users}
-  w['active_user_design']=w.user_id_anonymised.map(flags).astype('boolean')
+ # Proposed synthetic activity proxy; never infer it for unlabelled real input.
+ if 'data_notice' in w and w.data_notice.fillna('').str.contains('SYNTHETIC',case=False).all():
+  qualifying={'chat_message_sent','resource_card_click','child_card_select','cta_click'}
+  users=set(w.loc[w.event_name.isin(qualifying),'user_id_anonymised'].dropna())
+  w['active_user_design']=w.user_id_anonymised.isin(users).astype('boolean')
  else:w['active_user_design']=pd.Series(pd.NA,index=w.index,dtype='boolean')
  w['Business function']=w['Original page name'].map(function_for)
  w['System page']=w['Business function'].eq('System and access')
@@ -48,7 +48,7 @@ def function_for(title):
  return 'Other / mapping pending'
 
 def stats(w):
- users=w.user_id_anonymised.dropna().nunique();sessions=w[['user_id_anonymised','session_id']].dropna().drop_duplicates().shape[0]
+ users=w.loc[w.event_name.eq('page_view'),'user_id_anonymised'].dropna().nunique();sessions=w[['user_id_anonymised','session_id']].dropna().drop_duplicates().shape[0]
  duration=pd.to_numeric(w.get('engagement_time',pd.Series(float('nan'),index=w.index)),errors='coerce').sum(min_count=1)
  flags=w.get('active_user_design',pd.Series(pd.NA,index=w.index,dtype='boolean'))
  active=w.loc[flags.fillna(False),'user_id_anonymised'].dropna().nunique() if flags.notna().any() else None
@@ -77,6 +77,29 @@ def feature_table(w,metric,group='Business function',pages='All pages'):
   if name=='Other / mapping pending':status+='; feature mapping pending'
   rows.append({'Feature':name,'Value':value,'Availability':status,'Original pages':', '.join(sorted(g['Original page name'].unique())),'Page type':'System/access' if g['System page'].all() else 'Business / mapping pending'})
  return pd.DataFrame(rows,columns=['Feature','Value','Availability','Original pages','Page type']).sort_values('Value',ascending=False,na_position='last')
+
+def feature_engagement(w,user_type='All Users',exclude_mandatory=True,measure='Unique users',group='Business function',pages='All pages'):
+ """Proposed synthetic feature-view/action proxy, distinct within each feature."""
+ scoped=w.copy()
+ if user_type!='All Users':
+  returning=scoped.get('is_returning_session',pd.Series(False,index=scoped.index)).astype(str).str.lower().eq('true')
+  scoped=scoped.loc[returning if user_type=='Returning Users' else ~returning]
+ if exclude_mandatory:scoped=scoped.loc[~scoped.event_name.isin(MANDATORY_EVENTS)]
+ if pages=='Business pages only':scoped=scoped.loc[~scoped['System page']]
+ elif pages=='System/access only':scoped=scoped.loc[scoped['System page']]
+ activity=scoped.loc[scoped.event_name.eq('page_view')|scoped.event_name.isin(ACTION_LABELS)|scoped.event_name.eq('cta_click')|scoped.event_name.isin(MANDATORY_EVENTS)]
+ rows=[]
+ for name,g in activity.groupby(group,dropna=False):
+  kind='Mandatory transaction' if g.event_name.isin(MANDATORY_EVENTS).all() else 'Native feature · proposed' if g['Business function'].isin(NATIVE_FEATURES).all() and not g.event_name.isin(MANDATORY_EVENTS).any() else 'Passive / access' if g['Business function'].isin(PASSIVE_FEATURES).all() and not g.event_name.isin(MANDATORY_EVENTS).any() else 'Unclassified / mixed · review'
+  rows.append({'Feature':name,'Value':g.user_id_anonymised.dropna().nunique() if measure=='Unique users' else len(g),'Unique users':g.user_id_anonymised.dropna().nunique(),'Events':len(g),'Activity class':kind})
+ return pd.DataFrame(rows,columns=['Feature','Value','Unique users','Events','Activity class']).sort_values('Value',ascending=False)
+
+def returning_native_engagement(w):
+ returning=w.get('is_returning_session',pd.Series(False,index=w.index)).astype(str).str.lower().eq('true')
+ cohort=w.loc[returning];denominator=cohort.user_id_anonymised.dropna().nunique()
+ qualifying=cohort.loc[cohort['Business function'].isin(NATIVE_FEATURES)&~cohort.event_name.isin(MANDATORY_EVENTS)&(cohort.event_name.eq('page_view')|cohort.event_name.isin(ACTION_LABELS)|cohort.event_name.eq('cta_click'))]
+ numerator=qualifying.user_id_anonymised.dropna().nunique()
+ return numerator,denominator
 
 def trend(w,metric,grain,bounds):
  freq={'Day':'D','Week':'W-SUN','Month':'M'}[grain];work=w.copy();work['period']=pd.to_datetime(work.event_timestamp,utc=True).dt.tz_localize(None).dt.to_period(freq).dt.start_time

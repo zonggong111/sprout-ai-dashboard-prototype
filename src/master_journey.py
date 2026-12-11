@@ -23,9 +23,14 @@ def render(ui,tables,dates,grain,legacy):
   keys=scope[['User','Session']].rename(columns={'User':'user_id_anonymised','Session':'session_id'})
   route_events=events.merge(keys,on=['user_id_anonymised','session_id'],how='inner',validate='many_to_one')
  messages=p.question_events(route_events);entries=len(scope);sent=int(scope['Send after entry'].sum())
+ active_users=set(events.loc[events.active_user_design.fillna(False),'user_id_anonymised'].dropna())
+ active_openers=len(active_users.intersection(set(scope.User)))
+ active_askers=len(active_users.intersection(set(scope.loc[scope['Send after entry'],'User'])))
+ opening=f'{active_openers}/{len(active_users)} ({active_openers/len(active_users):.1%})' if active_users else 'N/A'
+ initiation=f'{active_askers}/{len(active_users)} ({active_askers/len(active_users):.1%})' if active_users else 'N/A'
  conv=q.conversation_id.nunique() if 'conversation_id' in q else q.session_id.nunique()
- ui.metrics([('Chat Opening Sessions',entries,'Sessions with a recorded AI opening. Opening alone is not meaningful question engagement; production session boundaries need validation.'),('Sessions with at Least One Question',sent,'Opening sessions with a later Quick Reply or Free Text question event. Submission delivery is unverified.'),('Open-to-Question Rate',ui.fraction(sent,entries),'Sessions with a later question event / chat opening sessions. This session rate differs from the unique-user funnel conversion.'),('Total Questions Asked',len(messages),'Distinct recorded Quick Reply and Free Text user-message events. This is a submission-event proxy pending message-ID and delivery validation.'),('Average Questions per Conversation',ui.number(len(q)/conv,2) if conv else 'N/A','Backend question rows / distinct conversation IDs. Conversation boundaries need validation; GA route selection does not filter unrelated backend logs.')])
- a,b,c=st.columns([3,4.5,4.5])
+ ui.metrics([('Chat Opening Sessions',entries,'Sessions with a recorded AI opening; this is not a conversation initiation rate.'),('Sessions with a Question',sent,'Opening sessions with a later Quick Reply or Free Text question event; one session counts once.'),('Session Open-to-Question Rate',ui.fraction(sent,entries),'Sessions with a later question event / chat opening sessions. The proposed 80% target does not apply to this rate.'),('Total Questions Asked',len(messages),'Deduplicated recorded Quick Reply and Free Text user-message events. Separate from backend topic-analysis rows.'),('Questions per Conversation',ui.number(len(q)/conv,2) if conv else 'N/A','Dated backend question rows / distinct backend conversation IDs in the same period. AI reopenings do not define backend conversations.'),('Chat Initiation Rate · proposed',ui.fraction(active_askers,len(active_users)),'Distinct proposed Active PP Users who asked a valid question after opening AI / all distinct proposed Active PP Users in the period. User linkage and active qualification await validation.')])
+ a,b,c=st.columns([3.5,4.25,4.25])
  with a:
   fig=go.Figure(go.Funnel(y=funnel.Stage,x=funnel.Users,textinfo='value+percent initial',marker_color=ui.COLOURS))
   fig.update_yaxes(tickmode='array',tickvals=funnel.Stage,ticktext=['Portal Visitors','Users Who Opened<br>iSprout AI','Users Who Asked at<br>Least One Question'])
@@ -64,12 +69,12 @@ def render(ui,tables,dates,grain,legacy):
   for name,color in [('Chat Opening Sessions',ui.COLOURS[0]),('Questions Asked','#E58A18')]:
    fig.add_scatter(x=data.period,y=data[name],mode='lines+markers',name=name,line=dict(color=color,width=2),connectgaps=False,hovertemplate='%{x|%d %b %Y}<br>'+name+': %{y:.0f}<extra></extra>')
   ui.chart('iSprout AI Activity Over Time',fig,height=220,key='activity',help_id='UJ-V03',y_unit='Count')
- a,b=st.columns([4,8])
+ a,b=st.columns([5,7])
  with a:
   inputs=ui.x.question_input_types(route_events)
-  ui.chart('How Users Engage',px.bar(inputs,x='input_type',y='message_count',text='message_count',color_discrete_sequence=ui.COLOURS,labels={'message_count':'Question events','input_type':'Input method'}),height=165,key='input')
+  ui.chart('How Users Engage',px.bar(inputs,x='input_type',y='message_count',text='message_count',color_discrete_sequence=ui.COLOURS,labels={'message_count':'Question events','input_type':'Input method'}),height=165,key='input',help_id='UJ-V04')
  with b:
   intensity=ui.x.conversation_intensity(q)
-  ui.chart('Conversation Depth',px.bar(intensity,x='intensity',y='conversations',text='conversations',color_discrete_sequence=ui.COLOURS),height=165,key='intensity')
- st.caption('Funnel stage percentages are cumulative from Portal Visitors. Question counts use recorded user-message events, not confirmed delivery; a session may contain several questions. Backend conversations are a separate population.')
+  ui.chart('Conversation Depth',px.bar(intensity,x='intensity',y='conversations',text='conversations',color_discrete_sequence=ui.COLOURS),height=165,key='intensity',help_id='UJ-V05')
+ st.caption(f'Chat opening: {opening} active users opened AI / active users. Chat initiation: {initiation} active users asked / active users. Both use a proposed active-user rule; the 80% design target applies only to the user open-to-question transition in the funnel.')
  st.session_state.journey_summary=pd.DataFrame([{'Measure':'Ordered entry-to-question sessions','Value':ui.fraction(sent,entries),'Population':route},{'Measure':'Recorded question events','Value':len(messages),'Population':route},{'Measure':'Backend questions','Value':len(q),'Population':'Separate backend logs'}])
