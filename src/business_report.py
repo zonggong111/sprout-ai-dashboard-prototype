@@ -50,8 +50,9 @@ def clear():
         reset();return
     if st.session_state.get('report_page')==0:
         st.session_state.portal_feature_saved={'group':'Business function','pages':'All pages'}
-        st.session_state.feature_metric='Page Views';st.session_state.portal_trend_metric='Unique Portal Users';st.session_state.portal_show_expected_reach=True
+        st.session_state.feature_metric='Page Views';st.session_state.portal_trend_metric='Unique PP Visitors';st.session_state.portal_show_expected_reach=True;st.session_state.portal_scroll_threshold='90%'
         st.session_state.portal_feature_user_type='All Users';st.session_state.portal_feature_activity='Unique users';st.session_state.portal_exclude_mandatory=True
+        st.session_state.pop('portal_qualifying_features',None)
     shared_slicers().pop(st.query_params.get('preview_session','direct-local-preview'),None)
     st.session_state.saved_controls={};st.session_state.slicer_defaults={}
     for key in list(st.session_state):
@@ -301,7 +302,7 @@ def feedback(tables,dates):
     positive=int(types.eq('positive').sum())
     rated=positive+negative
     positive_rate=positive/rated if rated else None
-    metrics([('Total Ratings',rated,'Submitted Thumbs Up and Thumbs Down ratings only. Unrated responses are not counted.'),('Positive Ratings',positive,'Submitted Thumbs Up ratings.'),('Negative Ratings',negative,'Submitted Thumbs Down ratings.'),('Positive Rating Rate',f'{positive_rate:.1%} ({positive}/{rated})' if rated else 'N/A','Positive Ratings / Total Ratings. The 90% target is proposed.'),('Negative Rating Rate',f'{negative/rated:.1%} ({negative}/{rated})' if rated else 'N/A','Negative Ratings / Total Ratings. No rating is not a negative rating.')],references={3:('positive_rating',positive_rate)})
+    metrics([('Total Ratings',rated,'Submitted Thumbs Up and Thumbs Down ratings only. Unrated responses are not counted.'),('Positive Ratings',positive,'Submitted Thumbs Up ratings.'),('Negative Ratings',negative,'Submitted Thumbs Down ratings.'),('Positive Feedback Rate',f'{positive_rate:.1%} ({positive}/{rated})' if rated else 'N/A','Thumbs Up / (Thumbs Up + Thumbs Down). Unrated responses are excluded; the 90% target is proposed.'),('Negative Feedback Rate',f'{negative/rated:.1%} ({negative}/{rated})' if rated else 'N/A','Thumbs Down / (Thumbs Up + Thumbs Down). Unrated responses are excluded.')],references={3:('positive_rating',positive_rate)})
     st.session_state.feedback_binary_context={'positive':positive,'negative':negative,'total':rated}
 
     cases,bridge=main_feedback(tables,dates);reason=st.session_state.get('m_reason','All')

@@ -1,4 +1,5 @@
 """Traceable synthetic GA requirements models, never a production GA adapter."""
+import hashlib
 from functools import lru_cache
 from pathlib import Path
 import pandas as pd
@@ -6,7 +7,11 @@ import plotly.graph_objects as go
 
 METRICS={'Page Views':('views','page_views'),'Active Users':('users','active_users'),'Average Views per Active User':('views/user','views_per_active_user'),'Average Engagement Time per Active User':('seconds/user','engagement_per_active_user')}
 METRIC_ALIASES={'Page views':'Page Views','Active users':'Active Users','Views / active user':'Average Views per Active User','Avg engagement / active user':'Average Engagement Time per Active User'}
-TREND_METRICS={'Unique Portal Users':'users','Active Users':'active_users','Page Views':'page_views','Average Engagement Time per Active User':'engagement_per_active_user','CTA Clicks':'cta_clicks'}
+TREND_METRICS={'Unique PP Visitors':'users','Active PP Users':'active_users','First-time PP Users':'first','Returning PP Users':'returning','Page Views':'page_views','Engagement Rate':'engagement_rate','Engagement per Session':'engagement_per_session','Engagement Time / Active User':'engagement_per_active_user','CTA Clicks':'cta_clicks'}
+TREND_ALIASES={'Unique Portal Users':'Unique PP Visitors','Active Users':'Active PP Users','Average Engagement Time per Active User':'Engagement Time / Active User'}
+TREND_UNITS={'Engagement Rate':'%','Engagement per Session':'seconds/session','Engagement Time / Active User':'seconds/user','CTA Clicks':'clicks','Page Views':'views'}
+REFERENCE_LABELS={'Unique PP Visitors':'Expected Unique Visitors','Active PP Users':'Expected Active Users','First-time PP Users':'Expected First-time Users','Returning PP Users':'Expected Returning Users','Page Views':'Expected Page Views','Engagement Rate':'Reference Engagement Rate','Engagement per Session':'Reference Engagement Duration','Engagement Time / Active User':'Reference Time / Active User','CTA Clicks':'Expected CTA Clicks'}
+COUNT_REFERENCES={'Unique PP Visitors':{'Day':(2,.03),'Week':(6,.35),'Month':(18,1.4)},'Active PP Users':{'Day':(1.5,.025),'Week':(5,.3),'Month':(15,1.1)},'First-time PP Users':{'Day':(.6,.005),'Week':(2,.05),'Month':(6,.2)},'Returning PP Users':{'Day':(1.2,.02),'Week':(4,.25),'Month':(12,.8)},'Page Views':{'Day':(5,.08),'Week':(18,1),'Month':(65,4)},'CTA Clicks':{'Day':(2,.03),'Week':(7,.4),'Month':(25,1.5)}}
 MANDATORY_EVENTS={'consent_submit','consent_submission','accept_terms','onboarding_consent'}
 NATIVE_FEATURES={'Lifestyle questionnaire','Wellbeing snapshot','Health Plan','Learning resources','Feedback','Account and child access'}
 PASSIVE_FEATURES={'Home and child dashboard','iSprout AI chat','System and access'}
@@ -94,10 +99,11 @@ def feature_engagement(w,user_type='All Users',exclude_mandatory=True,measure='U
   rows.append({'Feature':name,'Value':g.user_id_anonymised.dropna().nunique() if measure=='Unique users' else len(g),'Unique users':g.user_id_anonymised.dropna().nunique(),'Events':len(g),'Activity class':kind})
  return pd.DataFrame(rows,columns=['Feature','Value','Unique users','Events','Activity class']).sort_values('Value',ascending=False)
 
-def returning_native_engagement(w):
+def returning_native_engagement(w,qualifying_features=None):
  returning=w.get('is_returning_session',pd.Series(False,index=w.index)).astype(str).str.lower().eq('true')
  cohort=w.loc[returning];denominator=cohort.user_id_anonymised.dropna().nunique()
- qualifying=cohort.loc[cohort['Business function'].isin(NATIVE_FEATURES)&~cohort.event_name.isin(MANDATORY_EVENTS)&(cohort.event_name.eq('page_view')|cohort.event_name.isin(ACTION_LABELS)|cohort.event_name.eq('cta_click'))]
+ features=NATIVE_FEATURES if qualifying_features is None else set(qualifying_features)
+ qualifying=cohort.loc[cohort['Business function'].isin(features)&~cohort.event_name.isin(MANDATORY_EVENTS)&(cohort.event_name.eq('page_view')|cohort.event_name.isin(ACTION_LABELS)|cohort.event_name.eq('cta_click'))]
  numerator=qualifying.user_id_anonymised.dropna().nunique()
  return numerator,denominator
 
@@ -109,6 +115,40 @@ def trend(w,metric,grain,bounds):
  periods=pd.period_range(bounds[0],bounds[1],freq=freq).start_time
  data=pd.DataFrame(rows,columns=['period','Value']).set_index('period').reindex(periods).rename_axis('period').reset_index()
  return data
+
+def reference_series(periods,metric,grain,origin=None):
+ """Independent synthetic period-level design references, never production targets."""
+ if not len(periods):return []
+ if metric=='Engagement Rate':return [0.51]*len(periods)
+ if metric=='Engagement per Session':return [90.0]*len(periods)
+ if metric=='Engagement Time / Active User':return [270.0]*len(periods)
+ start,slope=COUNT_REFERENCES[metric][grain]
+ freq={'Day':'D','Week':'W-SUN','Month':'M'}[grain]
+ anchor=pd.Timestamp(origin) if origin is not None and pd.notna(origin) else pd.Timestamp(periods.iloc[0] if hasattr(periods,'iloc') else periods[0])
+ if anchor.tzinfo is not None:anchor=anchor.tz_convert(None)
+ base=anchor.to_period(freq).ordinal
+ return [round(start+slope*(pd.Timestamp(period).to_period(freq).ordinal-base),1) for period in periods]
+
+SCROLL_PAGES={'Health Resources','Learning Resources','Health Plan','Personalised Recommendations'}
+SCROLL_THRESHOLDS=(25,50,75,90)
+
+def scroll_depth_by_page(w,threshold=90):
+ """One synthetic max-depth observation per eligible page_view; real data stay N/A."""
+ views=w.loc[w.event_name.eq('page_view')&w['Original page name'].isin(SCROLL_PAGES)].copy()
+ if views.empty:return pd.DataFrame(columns=['Page','Reached','Eligible views','Rate','Threshold','Status'])
+ synthetic=bool('data_notice' in views and views.data_notice.fillna('').str.contains('SYNTHETIC',case=False).all())
+ if synthetic:
+  keys=views[['user_id_anonymised','session_id','event_timestamp','Original page name']].astype(str).agg('|'.join,axis=1)
+  depths=[(0,25,50,75,90,100)[int(hashlib.sha256(key.encode()).hexdigest()[:8],16)%6] for key in keys]
+  views['max_scroll_depth']=depths
+ elif 'max_scroll_depth' in views:
+  views['max_scroll_depth']=pd.to_numeric(views.max_scroll_depth,errors='coerce')
+ else:views['max_scroll_depth']=float('nan')
+ rows=[]
+ for page,g in views.groupby('Original page name'):
+  valid=g.max_scroll_depth.notna();den=int(valid.sum());num=int(g.loc[valid,'max_scroll_depth'].ge(threshold).sum())
+  rows.append({'Page':page,'Reached':num,'Eligible views':den,'Rate':num/den if den else float('nan'),'Threshold':threshold,'Status':'Synthetic design example' if synthetic else 'Recorded max-depth source' if den else 'N/A — tracking unavailable'})
+ return pd.DataFrame(rows).sort_values('Rate',ascending=True,na_position='first')
 
 def line(data,grain,colour='#167c80'):
  fig=go.Figure(go.Scatter(x=data.period,y=data.Value,mode='lines+markers',line_color=colour,connectgaps=False))
