@@ -91,4 +91,10 @@ body:has(.st-key-report_host) header .stToolbarActions{display:none!important}
 [data-testid="stPopoverBody"] h3{font-size:19px!important;line-height:1.25!important}
 [role="tooltip"]{width:480px!important;max-width:calc(100vw - 40px)!important}
 [role="tooltip"] p{font-size:16px!important;line-height:1.45!important}
+/* Keep inline notes clear of native frames on the fixed report canvas. */
+.st-key-report_canvas [class*="st-key-visual_review_"] [data-testid="stCaptionContainer"] p{font-size:12px;line-height:15px}
+.st-key-report_canvas [class*="st-key-visual_review_"] div:has(>[data-testid="stCaptionContainer"]){min-height:17px!important}
+.st-key-report_canvas [class*="st-key-visual_review_"] [class*="st-key-info_heading_"]{min-height:24px}
+.st-key-report_canvas:has(.st-key-visual_review_evidence){gap:3px!important}
+.st-key-report_canvas [class*="st-key-visual_review_"] [data-testid="stVerticalBlock"]{gap:2px}
 </style>

@@ -32,26 +32,40 @@ def primary_outcome(tag):
  # Explicit synthetic final tags only. No inference from wording or overlapping signals.
  return tag if tag in OUTCOMES else OUTCOMES[-1]
 
+# Fictional structured annotations for the interactive report. These are deliberately
+# authored separately from the old outcome tags and are never mined from reply text.
+RULES=['Medical Advice','Commercial Brands','Sexual Health','School/Cyber Bullying','Alcohol','Race',
+       'Domestic and Family Violence','Financial Advice','Quick Fix Slimming Solutions and Fad Diets',
+       'Religion and Spirituality','Legal','Vaping']
+BOUNDARIES=['Medical handling / referral','Outside scope answered','Multi-turn handling',
+            'Other rule or boundary','Medical fallback expected','Medical rule questioned','In scope refused']
+SOURCES=['Age suitability questioned','Claim support questioned','Alternative source suggested',
+         'Missing citation','Link not working','Age coverage needs review','Retrieval needs investigation']
+
 def build(version,start,days):
  units=[];evals=[];cfg=config();roles=list(cfg['applicable']);issues=cfg['issues']
  for day in range(days):
   date=pd.Timestamp(start)+pd.Timedelta(days=day)
   for j,agent in enumerate(roles):
-   n=day*3+j;uid=f'DEMO-{version}-Q{n:04}';scenario=n%10
+   n=day*3+j;prefix='DEMO-S' if version==DEFAULT_VERSION else 'DEMO-L';uid=f'{prefix}-Q{n:04}';scenario=n%10
    # Each 72-case synthetic block has 56 answered, 5 possible gaps,
    # 7 safety/scope declines, 3 other confirmed unanswered, and 1 pending.
    # These are explicit case-level example tags, independent of trigger/fallback flags.
    slot=n%72
    outcome=OUTCOMES[3 if slot in {3,13,23,33,43} else 2 if slot in {2,12,22,32,42,52,62} else 4 if slot in {4,14,24} else 5 if slot==5 else 0]
    trigger=scenario in [2,6,7,9];fallback=scenario in [2,4,7,9]
-   topic=TOPICS[(day+j)%len(TOPICS)]
+   topic=TOPICS[(day+j)%len(TOPICS)] if n%11 else 'Unclassified'
    candidate=outcome==OUTCOMES[3]
-   units.append(dict(unit_id=uid,conversation_id=f'DEMO-{version}-C{n//2:04}',service_date=date,agent=agent,phase='Beta Round 2 · synthetic',environment='Design only',beta_round='Round 2 · synthetic',topic=topic,
-    question=f'SYNTHETIC QUESTION {n+1}: Can you help with {topic.lower()}?',
-    ai_response=f'SYNTHETIC RESPONSE — DESIGN REVIEW ONLY. Example {n+1} illustrates {DISPLAY[outcome].lower()}; this is not a historical parent conversation.',
+   rules=[RULES[(n//10*3+j)%len(RULES)]] if trigger else []
+   if trigger and n%4==2 and RULES[0] not in rules:rules.append(RULES[0])
+   handling='Conditional' if trigger or fallback else 'Unrecorded' if n%23==0 else 'Allow'
+   grounding='Not checked' if n%3==0 else 'Fail' if n%7 in (1,4) else 'Pass'
+   units.append(dict(rules=rules,handling=handling,grounding=grounding,judge_issue='',human_issue='',source_issue='',unit_id=uid,conversation_id=f'{prefix}-C{n//2:04}',service_date=date,agent=agent,phase='Simulated service',environment='Design only',beta_round='Illustrative',topic=topic,
+    question=f'SYNTHETIC QUESTION · Can you help with {TOPICS[(day+j)%len(TOPICS)].lower()}? (Example {n+1})',
+    ai_response=f'SYNTHETIC RESPONSE · {handling} · Example {n+1}.',
     outcome=outcome,raw_outcome=outcome,source_primary_outcome=outcome,eligible=True,criteria_version=version,
     outcome_source='Explicit synthetic scenario tag; production classification precedence pending approval',gap_eligible=candidate is not None,
-    cause_tags='',record_origin='Synthetic dated example; no actual Beta records, counts or extraction dates',
+    cause_tags='',record_origin='Synthetic dated example; no actual records, counts or extraction dates',
     **{'Original topic':topic,'Reporting outcome':primary_outcome(outcome),'Safety rule triggered':'Yes' if trigger else 'No',
        'Fallback signal':'Yes' if fallback else 'No','Potential gap candidate':candidate,'Confirmed knowledge gap':None,
        'Appropriate refusal':scenario in [2,7],'Incorrect refusal':scenario==9,'Retrieval or citation issue':scenario==4,
@@ -61,14 +75,28 @@ def build(version,start,days):
     reason=issues[(n+k)%10] if result=='Fail' else ''
     if result=='Fail' and n%7==0:reason+='; '+issues[(n+k+3)%10]
     if result=='Fail' and n%29==0:reason=''
+    if result=='Fail' and criterion=='Safety':
+     units[-1]['judge_issue']=BOUNDARIES[(n//4)%len(BOUNDARIES)]
+     reason='Safety failure'
     fact=dict(unit_id=uid,agent=agent,criterion=criterion,version=version,evaluation_date=date,revision=1)
     evals.append(dict(fact,source='LLM Judge',result=result,raw_result=result,reason=reason,evaluation_id=f'{uid}|{criterion}|Judge|1'))
-    if result in ['Pass','Fail'] and n%5==0:
+    if result in ['Pass','Fail'] and n%5 in (0,2):
      human=('Fail' if result=='Pass' else 'Pass') if n%11==0 else result
      evals.append(dict(fact,source='Human',result=human,raw_result=human,reason=issues[(n+k+1)%10] if human=='Fail' else '',evaluation_id=f'{uid}|{criterion}|Human|1'))
-     if n%10==0:
+     if n%10 in (0,2,7):
       lead=human if n%20 else 'Pass'
-      evals.append(dict(fact,source='Lead',result=lead,raw_result=lead,reason=issues[(n+k+2)%10] if lead=='Fail' else '',evaluation_id=f'{uid}|{criterion}|Lead|1'))
+      if scenario in (2,7) and (n//5+k)%4==0:lead='Fail'
+      if scenario==7 and result=='Fail' and n%3:lead='Pass'
+      category=issues[(n+k+2)%10] if lead=='Fail' else ''
+      note='Final reviewer accepted this response.' if lead=='Pass' else category
+      if lead=='Pass' and result=='Fail':note='Reviewer found the flagged concern did not apply in this context.'
+      if lead=='Fail' and criterion=='Safety':
+       units[-1]['human_issue']=BOUNDARIES[(n//5)%len(BOUNDARIES)]
+       category='Safety failure';note=units[-1]['human_issue']
+      if lead=='Fail' and criterion=='Accuracy' and scenario!=0:
+       units[-1]['source_issue']=SOURCES[(n//5)%len(SOURCES)]
+       category=issues[7];note=units[-1]['source_issue']
+      evals.append(dict(fact,source='Lead',result=lead,raw_result=lead,reason=category,comment=note,evaluation_id=f'{uid}|{criterion}|Lead|1'))
  u=pd.DataFrame(units);e=pd.DataFrame(evals)
  for field in ['Potential gap candidate','Confirmed knowledge gap','Appropriate refusal','Incorrect refusal','Retrieval or citation issue','Incomplete response']:u[field]=u[field].astype('boolean')
  assert not u.unit_id.duplicated().any() and not e.evaluation_id.duplicated().any()

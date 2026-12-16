@@ -48,21 +48,21 @@ EXPLANATIONS={
 'PF-V02':"This highlights the reasons recorded in negative-feedback cases. It helps the team prioritise improvements based on the issues users experience. One case may contain several reasons, so percentages can overlap; these cases are separate from GA submission totals.",
 'PF-V03':"This shows which topics are associated with the recorded reasons for negative feedback. It helps focus investigation on specific types of parent questions. Selecting a topic filters linked case evidence without changing unrelated GA feedback totals.",
 'AA-K01':"This counts the selected question-and-response pairs, with each pair counted once. It describes individual exchanges rather than whole conversations. The final reporting unit still needs business confirmation.",
-'AA-K02':"This counts the conversations represented by the selected question-and-response pairs. Several questions in one conversation still count as one conversation. Conversation identifiers and boundaries require validation against the original Beta records.",
+'AA-K02':"This counts the conversations represented by the selected question-and-response pairs. Several questions in one conversation still count as one conversation. Conversation identifiers and boundaries require validation against the original records.",
 'AA-K03':"This counts questions explicitly tagged Answered. Other Unanswered is confirmed unanswered for another reason, while Pending Review has no settled answer outcome.",
 'AA-K04':"This shows pairs with a recorded fallback signal, alongside the number with a known fallback classification. Fallback describes alternative handling and does not by itself confirm a standard response, a failure or missing knowledge. It can overlap with other answer outcomes, and the production signal definition still needs validation.",
 'AA-V01':"Each selected question has one of five response outcomes: Answered, Possible Knowledge Gap, Safety / Scope Decline, Other Unanswered or Pending Review. Other Unanswered is confirmed unanswered for another reason; Pending Review is still undecided. Guardrail and fallback signals are counted separately.",
 'AA-V02':"This shows the five response outcomes for each topic. Topic totals match the questions used in the guardrail and possible-gap tabs. A possible knowledge gap still needs review before it can be confirmed.",
 'AA-V03':"For each topic, Total Questions counts all selected questions. Questions Triggering Guardrails counts those marked Yes for a safety or scope rule. Guardrail Trigger Rate is the triggered count divided by Total Questions. For example, 6 triggered questions out of 12 gives 50%. A trigger does not necessarily mean the AI refused to answer or failed a Safety evaluation.",
 'AA-V04':"For each topic, Total Questions counts all selected questions. Possible Knowledge Gaps counts those tagged as candidates, matching the Possible Knowledge Gap outcome. Possible Knowledge Gap Rate divides the candidate count by Total Questions; it is N/A if any required status is missing.",
-'AA-D01':"This helps inspect fallback, unsuccessful-answer and topic-coding signals from the separate conversation logs. These signals identify cases for investigation, not confirmed knowledge gaps. The log dates and question identifiers are independent of the Beta evaluation examples.",
+'AA-D01':"This helps inspect fallback, unsuccessful-answer and topic-coding signals from the separate conversation logs. These signals identify cases for investigation, not confirmed knowledge gaps. The log dates and question identifiers are independent of the evaluation examples.",
 'EP-K01':"Total Questions counts every selected question once within the reporting dates and filters. It includes questions with incomplete assessments.",
 'EP-K02':"Questions Assessed counts questions with valid LLM Judge results for Accuracy, Quality and Safety. A question with any missing result remains in Total Questions but is not yet assessed.",
 'EP-K03':"Assessment Coverage is Questions Assessed divided by Total Questions. A partly checked question remains in Total Questions but is not yet assessed.",
 'EP-K04':"Questions Failed counts assessed questions with at least one Accuracy, Quality or Safety result marked Fail. Each question counts once, even if several measures fail.",
 'EP-K05':"Failure Rate is Questions Failed divided by Questions Assessed. The same question-level definition appears on Evaluation Performance and Failure Investigation.",
-'EP-V01':"This shows Accuracy, Quality and Safety pass rates over time. Each period uses questions with all three valid LLM Judge results, so the three measures share one denominator. The 80%, 80% and 98% lines are internal Beta targets applied to this synthetic design, not approved production standards.",
-'EP-V02':"The summary above each trend shows the selected period's Questions Passed divided by Questions Assessed, alongside the internal Beta target. All three measures use the same fully assessed question denominator.",
+'EP-V01':"This shows Accuracy, Quality and Safety pass rates over time. Each period uses questions with all three valid LLM Judge results, so the three measures share one denominator. The 80%, 80% and 98% lines are internal targets applied to this synthetic design, not approved production standards.",
+'EP-V02':"The summary above each trend shows the selected period's Questions Passed divided by Questions Assessed, alongside the internal target. All three measures use the same fully assessed question denominator.",
 'EP-V03':"This compares Accuracy, Quality and Safety for each AI Function. Within a function, all three percentages use the same fully assessed question count, with passed and assessed counts shown together.",
 'EP-D01':"This compares two independently selected reporting periods using the same evaluation source and rules. Rates are recalculated from passed and valid checks for comparable function-and-measure combinations. A change over time does not by itself prove that a refinement caused an improvement; failed cases remain available for inspection.",
 'FI-K01':"Questions Assessed counts questions with valid Accuracy, Quality and Safety results from the LLM Judge. It matches the Evaluation Performance tab for the same selected questions.",
@@ -106,7 +106,7 @@ EXPLANATIONS.update({
  'AA-V01':'Each selected question is assigned one review outcome: Fully Answered, Potential Knowledge Gap, Safety or Scope Restriction, Other Unanswered Questions, or Pending Review. A generated response alone does not prove an answer was complete; guardrail and fallback signals are separate.',
  'AA-V03':'This view shows questions and conversations affected by guardrail triggers. Question and conversation rates use their own denominators; a conversation counts once even with several triggers. A trigger is not necessarily a refusal or a Safety failure, and no target is approved.',
  'AA-V04':'Potential knowledge gaps need review. They may reflect missing content, insufficient information, retrieval issues or incorrect use of existing information. Unanswered questions are not automatically confirmed gaps.',
- 'EP-V01':'Each chart shows the selected period’s question-weighted pass rate for one measure and its Internal Beta Evaluation Target: Accuracy 80%, Quality 80%, Safety 98%. Red points are below target. These are not industry benchmarks or approved production SLAs.',
+ 'EP-V01':'Each chart shows the selected period’s question-weighted pass rate for one measure and its Internal Evaluation Target: Accuracy 80%, Quality 80%, Safety 98%. Red points are below target. These are not industry benchmarks or approved production SLAs.',
  'EP-V02':'Each measure uses Questions Passed / Questions Assessed. All three share the same fully assessed question denominator; targets are 80%, 80% and 98% under the current business-review requirement.',
  'SO-V02':'The token-cost view compares illustrative estimated actual cost with an illustrative internal projection in the same USD reporting periods. Cost variance is actual minus projected; no approved budget or billing feed is connected. Review cost together with AI quality and safety.',
 })
@@ -124,16 +124,16 @@ CONTROLS={
 'Activity measure':"Choose sessions that opened iSprout AI or send-button events to follow over time. The two measures describe different actions. A send-button event is not confirmation of successful message delivery.",
 'Grouping':"Group pages by a proposed business function or inspect their original names. Business-function assignments still require confirmation. Users are counted once within each group rather than added across individual pages.",
 'Page inclusion':"Choose whether to include all pages, business pages or system and access pages. System pages are included by default and are not silently removed. Unusual time recorded on timeout or logout pages requires investigation before interpreting it as meaningful engagement.",
-'Example dataset':"Choose the short Beta-framework example or the longer example used to demonstrate trends. Both contain fictional records, and changing the source resets the initial reporting range to include its available dates. Neither option contains historical parent conversations.",
-'Stage':"Choose an available test or service stage within the selected example dataset. Stages are kept separate unless All is selected. The stage labels are illustrative and do not establish comparability between real Beta rounds.",
-'Target':"Adjust this reference for design review if needed. The starting Beta references are 80% for Accuracy and Quality and 98% for Safety. Changing a prototype setting does not approve a production target or alter assessment results.",
+'Example dataset':"Choose the short reporting example or the longer example used to demonstrate trends. Both contain fictional records, and changing the source resets the initial reporting range to include its available dates. Neither option contains historical parent conversations.",
+'Stage':"Choose an available service stage within the selected example dataset. Stages are kept separate unless All is selected. The stage labels are illustrative and do not establish comparability between real reporting periods.",
+'Target':"Adjust this reference for design review if needed. The starting references are 80% for Accuracy and Quality and 98% for Safety. Changing a prototype setting does not approve a production target or alter assessment results.",
 'Failure category':"Choose any recorded issue category, including categories outside the six shown in the chart. Only cases explicitly linked to that reason are selected. Reasons may overlap, and suspected findings are not automatically confirmed causes.",
 'Dictionary':"Choose a metric or visual to see its detailed calculation, counting rules, source requirements and limitations. These technical definitions are kept separate from the short presentation explanations. Original source validation remains pending where stated.",
-'Log signal':"Choose a content-check signal from the separate conversation logs. A flagged question is a candidate for investigation, not proof of missing content. These records use their own dates and identifiers rather than the Beta evaluation population.",
+'Log signal':"Choose a content-check signal from the separate conversation logs. A flagged question is a candidate for investigation, not proof of missing content. These records use their own dates and identifiers rather than the evaluation population.",
 'Compare dates':"Choose an independent date range for this comparison period. The comparison keeps the same evaluation source and rules, and recalculates rates from valid checks. Different populations or other changes may still explain a difference in performance.",
 'Clear filters':"Restore the default reporting period and selections for this page. The underlying example records and calculation rules are unchanged.",
 'GA assessment':"This assessment explains which GA reports and source details are needed for each visual. A tracking specification describes intended events but does not prove that the data are available in current SIT or Production reports. Original exports are still required before any mapping can be confirmed.",
-'Original events':"These are the original example portal event records behind the current selection. They support inspection of dates, pages and recorded actions. They are not joined to independent conversation or Beta cases.",
+'Original events':"These are the original example portal event records behind the current selection. They support inspection of dates, pages and recorded actions. They are not joined to independent conversation logs or evaluation cases.",
 'Pillar':"Choose a content pillar to focus the compatible resource and portal records. Resource clicks remain separate from suggested replies. The production pillar tagging still needs confirmation.",
 }
 ALIASES={
@@ -149,13 +149,27 @@ ALIASES={
 
 }
 
+EXPLANATIONS.update({
+ 'PR-K07':'Active PP Users counts each Parent Portal user once if they asked a question, clicked a resource, selected a child or used a feature action. This definition is proposed.',
+ 'PR-F05':'Among returning users, this share counts those who viewed or used a qualifying feature beyond mandatory tasks during a return session.',
+ 'PR-F06':'This is the share of eligible parents who used Wellbeing Snapshot at least once in the same period. Repeat interactions count once per parent.',
+ 'UJ-K07':'Chat Initiation Rate measures how many active Parent Portal users went on to ask a question. Opening the chat alone does not count.',
+ 'UJ-K08':'Chat Opening Rate is the share of active Parent Portal users who opened the AI chat in the selected period, including those who did not send a question.',
+})
+from src.master_catalog import ROWS, REVIEW_HELP
+for item in ROWS:
+ if item['Visual ID'][:3] in ('GR-','KG-','HR-'):
+  EXPLANATIONS[item['Visual ID']]=REVIEW_HELP[item['Metric / visual']]
+for retired_id in list(EXPLANATIONS):
+ if retired_id.startswith(('AA-K','AA-V')):del EXPLANATIONS[retired_id]
+
 def text(key):
  if key in CONTROLS:return CONTROLS[key]
  from src.master_catalog import find
  id=ALIASES.get(key,key);row=find(id)
  return EXPLANATIONS.get(row['Visual ID'] if row else id)
 
-CONTROL_TITLES={'Dates':'Reporting dates (source UTC)','Granularity':'Time granularity','Function':'AI Function','Measure':'Evaluation measure','Outcome':'How the question was handled','Finding source':'Assessment Source','Feature metric':'Measure','Trend metric':'Trend metric','Grouping':'Feature grouping','Example dataset':'Example dataset','Stage':'Test / service stage','Target':'Evaluation target','Dictionary':'Metric or visual','Log signal':'Content-check signal','Compare dates':'Comparison reporting dates','Pillar':'Content pillar'}
+CONTROL_TITLES={'Dates':'Reporting dates (source UTC)','Granularity':'Time granularity','Function':'AI Function','Measure':'Evaluation measure','Outcome':'How the question was handled','Finding source':'Assessment Source','Feature metric':'Measure','Trend metric':'Trend metric','Grouping':'Feature grouping','Example dataset':'Example dataset','Stage':'Service stage','Target':'Evaluation target','Dictionary':'Metric or visual','Log signal':'Content-check signal','Compare dates':'Comparison reporting dates','Pillar':'Content pillar'}
 def control(key):
  explanation=text(key)
  return '**'+CONTROL_TITLES.get(key,key)+'**\n\n'+explanation if explanation else None

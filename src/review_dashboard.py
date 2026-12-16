@@ -10,8 +10,9 @@ from src import ga_assessment as ga
 from src.presentation_help import title as info_title,control
 
 CONTROL_KEYS=['rv_dates','rv_grain','rv_agent','rv_version','rv_phase','rv_topic','rv_outcome','rv_reason','rv_dimension','rv_ops_view','rv_answer_view','rv_failure_view','rv_performance_view','rv_finding_source']
-EVALUATION_VIEW='LLM Judge – Evaluation Performance'
-FAILURE_VIEW='LLM Judge – Failure Investigation'
+EVALUATION_VIEW='Evaluation Performance'
+FAILURE_VIEW='Failure Investigation'
+HUMAN_VIEW='Human Review'
 SERVICE_VIEW='Service Operations'
 
 def open_view(ui,kind,payload=None):
@@ -20,7 +21,7 @@ def open_view(ui,kind,payload=None):
 
 def reset():
  u,e=r.data();base=u.loc[u.criteria_version.eq(r.DEFAULT_VERSION)]
- defaults={'rv_dates':m.default_bounds(base),'rv_grain':'Week','rv_agent':'All','rv_version':r.DEFAULT_VERSION,'rv_phase':'All','rv_topic':'All','rv_outcome':'All','rv_reason':'All','rv_dimension':'All','rv_finding_source':'LLM Judge'}
+ defaults={'rv_rule':'All','rv_dates':m.default_bounds(base),'rv_grain':'Week','rv_agent':'All','rv_version':r.DEFAULT_VERSION,'rv_phase':'All','rv_topic':'All','rv_outcome':'All','rv_reason':'All','rv_dimension':'All','rv_finding_source':'LLM Judge'}
  st.session_state.update(defaults);st.session_state.rv_date_epoch=st.session_state.get('rv_date_epoch',0)+1;st.session_state.review_saved=defaults.copy()
  st.session_state.report_epoch=st.session_state.get('report_epoch',0)+1
 
@@ -33,11 +34,11 @@ def remember():
 
 def select(label,values,key,**kwargs):
  if key in st.session_state and st.session_state[key] not in values:st.session_state[key]=values[0]
- names={'Time granularity':'Granularity','AI Function':'Function','Topic':'Topic','Evaluation measure':'Measure','How the question was handled':'Outcome','Assessment Source':'Finding source','Finding source':'Finding source','Example dataset':'Example dataset','Test / service stage':'Stage','Failure category':'Failure category'}
+ names={'Time granularity':'Granularity','AI Function':'Function','Topic':'Topic','Evaluation measure':'Measure','How the question was handled':'Outcome','Assessment Source':'Finding source','Finding source':'Finding source','Example dataset':'Example dataset','Service stage':'Stage','Failure category':'Failure category'}
  kwargs['help']=control(names.get(label,label)) or kwargs.get('help')
  return st.selectbox(label,values,key=key,**kwargs)
 
-def filters(ops=False):
+def filters(ops=False,review=False):
  restore();u,e=r.data()
  if st.session_state.get('rv_version') not in r.VERSIONS:st.session_state.rv_version=r.DEFAULT_VERSION
  version=st.session_state.rv_version;phase=st.session_state.get('rv_phase','All')
@@ -54,7 +55,9 @@ def filters(ops=False):
  if 'rv_dates' not in st.session_state:st.session_state.rv_dates=default
  earliest=u.service_date.min().date();latest=max(u.service_date.max(),e.evaluation_date.max()).date()
  failure=ops and st.session_state.get('rv_ops_view')==FAILURE_VIEW
- if failure:date_col,agent_col,source_col,more_col,clear_col=st.columns([3.3,2.1,2.7,1.2,1.2],vertical_alignment='bottom')
+ if review and not ops and st.session_state.get('rv_answer_view')==r.GAP_VIEW:date_col,topic_col,agent_col,clear_col=st.columns([3.2,3,2.2,1.15],vertical_alignment='bottom')
+ elif review:date_col,topic_col,agent_col,more_col,clear_col=st.columns([3.2,2.7,2.2,2,1.25],vertical_alignment="bottom")
+ elif failure:date_col,agent_col,source_col,more_col,clear_col=st.columns([3.3,2.1,2.7,1.2,1.2],vertical_alignment='bottom')
  elif ops:date_col,grain_col,agent_col,more_col,clear_col=st.columns([3.5,2,2.2,1.2,1.2],vertical_alignment='bottom')
  else:date_col,topic_col,more_col,clear_col=st.columns([4.2,3.2,1.25,1.25],vertical_alignment='bottom')
  date_key=f'rv_date_widget_{st.session_state.get("rv_date_epoch",0)}'
@@ -63,11 +66,11 @@ def filters(ops=False):
   if st.session_state.get('rv_active_date_key')==date_key:st.session_state.rv_dates=tuple(st.session_state.get(date_key,default))
  with date_col:dates=st.date_input('Reporting dates (source UTC)',value=st.session_state.rv_dates,min_value=earliest,max_value=latest,key=date_key,on_change=dates_changed,help=control('Dates'))
  if len(dates)==2:st.session_state.rv_dates=tuple(dates)
- if ops and not failure:
+ if ops and not failure and not review:
   with grain_col:grain=select('Time granularity',['Day','Week','Month'],'rv_grain',index=1 if 'rv_grain' not in st.session_state else 0)
  else:grain=st.session_state.get('rv_grain','Week')
  with clear_col:st.button('Clear filters',on_click=reset,width='stretch',help=control('Clear filters'))
- if ops:
+ if ops or review:
   with agent_col:agent=select('AI Function',['All',*sorted(u.loc[u.criteria_version.eq(version)].agent.unique())],'rv_agent',help=control('Function'))
  else:agent=st.session_state.get('rv_agent','All')
  if failure:
@@ -75,6 +78,19 @@ def filters(ops=False):
   with source_col:select('Assessment Source',['LLM Judge','Human','Lead','Confirmed investigation'],'rv_finding_source',format_func=lambda v:{'LLM Judge':'AI checks (LLM Judge)','Human':'Manual marking','Lead':'Lead calibration','Confirmed investigation':'Confirmed investigation — unavailable'}[v],on_change=layer_changed)
  if len(dates)!=2:st.info('Select both a start date and an end date.');return None
  cohort,ev=m.select_data(u,e,dates,version,phase,agent)
+ if review:
+  with topic_col:topic=select('Topic',['All',*sorted(cohort.topic.unique())],'rv_topic')
+  if ops:
+   with more_col:dimension=select('Evaluation measure',['All',*r.criteria_for(agent)],'rv_dimension')
+  elif st.session_state.get('rv_answer_view')==r.SAFETY_VIEW:
+   rules=sorted({rule for items in cohort.loc[cohort.topic.eq(topic) | (topic=='All'),'rules'] for rule in items})
+   if 'pending_rule' in st.session_state:st.session_state.rv_rule=st.session_state.pop('pending_rule')
+   with more_col:select('Recorded rule',['All',*rules],'rv_rule',help='Focus the issue chart and case evidence. The headline totals, rules and topic rates keep their full denominators.')
+  if topic!='All':cohort=cohort.loc[cohort.topic.eq(topic)]
+  ev=ev.loc[ev.unit_id.isin(cohort.unit_id)]
+  if ops and dimension!='All':ev=ev.loc[ev.criterion.eq(dimension)]
+  remember()
+  return cohort,ev,tuple(dates),grain
  if not ops:
   with topic_col:topic=select('Topic',['All',*sorted(cohort.topic.unique())],'rv_topic')
  else:topic=st.session_state.get('rv_topic','All')
@@ -117,7 +133,7 @@ def case_data(u,e):
 def cases(ui,u,e,height=205,parent=None,row_height=30):
  data=case_data(u,e)
  a,b=st.columns([6,1],vertical_alignment='center')
- with a:info_title(f'Actual Questions and Responses · {len(data)} pairs · {data["Conversation ID"].nunique()} conversations',key='FI-E01' if st.session_state.report_page==4 else 'AA-E01')
+ with a:info_title(f'Questions and Responses · {len(data)} pairs · {data["Conversation ID"].nunique()} conversations',key='FI-E01' if st.session_state.report_page==4 else 'AA-E01')
  identity=str(st.session_state.get('report_epoch',0))+'_'+str(st.session_state.report_page)
  event=st.dataframe(data[['Case ID','Conversation ID','Parent Question','AI Response','Topic','Reporting outcome','Agent','Date']],height=height,width='stretch',hide_index=True,on_select='rerun',selection_mode='single-row-required',key='review_cases_'+identity,row_height=row_height,column_config={'Conversation ID':st.column_config.TextColumn(width=160),'Agent':st.column_config.TextColumn('AI Function',width=140),'Parent Question':st.column_config.TextColumn(width=310),'AI Response':st.column_config.TextColumn(width=370),'Reporting outcome':st.column_config.TextColumn(width=220)})
  chosen=data.iloc[event.selection.rows[0]].to_dict() if event.selection.rows and event.selection.rows[0]<len(data) else None
@@ -126,57 +142,13 @@ def cases(ui,u,e,height=205,parent=None,row_height=30):
 
 
 def answerability(ui):
+ from src.main_reviews import render
  restore()
- def view_changed():st.session_state.rv_outcome='All'
- views=['Question Handling Overview',r.SAFETY_VIEW,r.GAP_VIEW]
+ views=[r.SAFETY_VIEW,r.GAP_VIEW]
  if st.session_state.get('rv_answer_view') not in views:st.session_state.rv_answer_view=views[0]
- view=st.segmented_control('Answerability analysis',views,key='rv_answer_view',on_change=view_changed,label_visibility='collapsed') or views[0]
- result=filters()
- if result is None:return
- u,e,dates,grain=result
- summary=r.outcome_counts(u);known=int(u['Fallback signal'].isin(['Yes','No']).sum());signals=int(u['Fallback signal'].eq('Yes').sum())
- ui.metrics([('Question-response pairs',len(u),'One unique question/response ID per turn. Final reporting unit pending business confirmation.'),('Unique conversations',u.conversation_id.nunique(),'Distinct conversation IDs, not question counts. Session boundary requires business confirmation.'),('Fully answered outcomes',int(summary.loc[r.OUTCOMES[0],'Questions']),'Questions explicitly tagged Answered. Other Unanswered is confirmed unanswered for another reason; Pending Review has no settled outcome.'),('Fallback Signals Recorded',f'{signals}/{known}' if known else 'N/A','Explicit fallback flag numerator / questions with a recorded flag. Signals may overlap primary outcomes.')])
- display_scope=u if view==views[0] else r.signal_scope(u,view)
- display_summary=r.outcome_counts(display_scope)
- handling_title='How questions were handled' if view==views[0] else 'How guardrail cases were handled' if view==r.SAFETY_VIEW else 'How potential gap cases were handled'
- a,b=st.columns([4,7])
- with a:ui.matrix(handling_title,display_summary,target='rv_outcome',height=180,compact=True,row_labels=r.OUTCOME_DISPLAY)
- if view==views[0]:
-  with b:
-   table=pd.crosstab(u.topic,u['Reporting outcome']).reindex(columns=r.OUTCOMES,fill_value=0)
-   table.columns=['Fully answered','Potential<br>gap','Safety / scope<br>restriction','Other<br>unanswered','Pending<br>review']
-   short={'Healthy Eating / Nutrition':'Eating / nutrition','Growth & Development':'Growth / development','Wellbeing / Emotional Health':'Emotional health','Parent Portal Navigation':'Portal navigation','Physical Activity':'Physical activity','Health Navigation':'Health navigation','Screen Use':'Screen use'}
-   ui.matrix('Answer outcomes by topic',table,target='rv_topic',height=180,compact=True,top_margin=36,row_labels=r.TOPIC_DISPLAY)
-  cases_scope=u
- else:
-  counts=r.signal_counts(u,view)
-  title_text='Topics That Trigger Guardrails' if view==r.SAFETY_VIEW else 'Topics with Potential Knowledge Gaps'
-  with b:
-   if view==r.SAFETY_VIEW:
-    display=counts[['Topic','Questions','Cases','Share']].rename(columns={'Questions':'Total Questions','Cases':'Questions Triggering Guardrails','Share':'Guardrail Trigger Rate'})
-    display['Questions Triggering Guardrails']=display['Questions Triggering Guardrails'].map(lambda v:int(v) if pd.notna(v) else 'N/A')
-    display['Guardrail Trigger Rate']=display['Guardrail Trigger Rate'].map(lambda v:f'{v:.1%}' if pd.notna(v) else 'N/A')
-    ui.matrix(title_text,display.set_index('Topic'),target='rv_topic',height=180,compact=True,top_margin=36,row_labels=r.TOPIC_DISPLAY,column_labels={'Total Questions':'Total<br>Questions','Questions Triggering Guardrails':'Questions Triggering<br>Guardrails','Guardrail Trigger Rate':'Guardrail Trigger<br>Rate'})
-   else:
-    display=counts[['Topic','Questions','Cases','Share']].rename(columns={'Questions':'Total Questions','Cases':'Possible Knowledge Gaps','Share':'Possible Knowledge Gap Rate'})
-    display['Possible Knowledge Gaps']=display['Possible Knowledge Gaps'].map(lambda v:int(v) if pd.notna(v) else 'N/A')
-    display['Possible Knowledge Gap Rate']=display['Possible Knowledge Gap Rate'].map(lambda v:f'{v:.1%}' if pd.notna(v) else 'N/A')
-    ui.matrix(title_text,display.set_index('Topic'),target='rv_topic',height=180,compact=True,top_margin=36,row_labels=r.TOPIC_DISPLAY,column_labels={'Total Questions':'Total<br>Questions','Possible Knowledge Gaps':'Possible Knowledge<br>Gaps','Possible Knowledge Gap Rate':'Possible Knowledge<br>Gap Rate'})
-  cases_scope=r.signal_scope(u,view)
- total=len(u);field='Safety rule triggered' if view==r.SAFETY_VIEW else 'Potential gap candidate'
- if view in [r.SAFETY_VIEW,r.GAP_VIEW]:
-  available=int(u[field].isin(['Yes','No']).sum()) if view==r.SAFETY_VIEW else int(u[field].notna().sum())
-  observed=len(cases_scope);share=f'{observed/total:.1%}' if total and available==total else 'unavailable (incomplete flags)'
-  if view==r.SAFETY_VIEW:
-   conversations=u.conversation_id.nunique();affected=cases_scope.conversation_id.nunique()
-   conversation_rate=f'{affected/conversations:.1%}' if conversations else 'N/A'
-   st.caption(f'{observed}/{total} questions triggered a guardrail ({share}); {affected}/{conversations} conversations were affected ({conversation_rate}). A conversation is counted once even with multiple triggers. A trigger is not automatically a refusal or Safety failure; no trigger-rate target is approved.')
-  else:st.caption(f'{observed} possible knowledge gaps out of {total} selected questions ({share}). These are candidates, not confirmed missing information. Classification is recorded for {available}/{total} questions.')
- else:st.caption(f'Fallback flags: {signals}/{known} recorded. Guardrail triggers and fallback signals are separate from the five response outcomes and may overlap them. Other Unanswered is confirmed unanswered for another reason; Pending Review has no settled outcome.')
- cases(ui,cases_scope,e.loc[e.unit_id.isin(cases_scope.unit_id)],height=125)
- st.caption('Population: question-response pairs. Outcome categories are exclusive and total 100%; topic totals use the same selected questions in all three tabs. A guardrail trigger is not a refusal or Safety Evaluation Failure. Possible gaps need review before confirmation.')
- remember()
-
+ view=st.segmented_control('Analysis view',views,key='rv_answer_view',selection_mode='single',required=True,label_visibility='collapsed')
+ result=filters(review=True)
+ if result:render(view,*result[:2])
 
 def performance_table(u,e):
  a=r.performance(e);rows=[]
@@ -193,7 +165,13 @@ def operations(ui,tables,legacy):
  restore()
  old_views={'Evaluation performance':EVALUATION_VIEW,'Failure investigation':FAILURE_VIEW,'Service operations':SERVICE_VIEW}
  if st.session_state.get('rv_ops_view') in old_views:st.session_state.rv_ops_view=old_views[st.session_state.rv_ops_view]
- view=st.segmented_control('Operations view',[EVALUATION_VIEW,FAILURE_VIEW,SERVICE_VIEW],default=st.session_state.get('rv_ops_view',EVALUATION_VIEW),key='rv_ops_view') or EVALUATION_VIEW
+ if st.session_state.get('rv_ops_view') not in (EVALUATION_VIEW,FAILURE_VIEW,HUMAN_VIEW,SERVICE_VIEW):st.session_state.rv_ops_view=EVALUATION_VIEW
+ view=st.segmented_control('Operations view',[EVALUATION_VIEW,FAILURE_VIEW,HUMAN_VIEW,SERVICE_VIEW],key='rv_ops_view',required=True,label_visibility='collapsed') or EVALUATION_VIEW
+ if view==HUMAN_VIEW:
+  from src.main_reviews import render
+  result=filters(ops=True,review=True)
+  if result:render(view,*result[:2])
+  return
  if view==SERVICE_VIEW:
   bounds=legacy._available_date_bounds(tables);a,b,c=st.columns([4.3,2,1.25],vertical_alignment='bottom')
   with a:dates=st.date_input('Reporting dates (source UTC)',value=bounds,min_value=bounds[0],max_value=bounds[1],key='service_dates',help=control('Dates'))
@@ -231,8 +209,8 @@ def operations(ui,tables,legacy):
     st.plotly_chart(r.single_trend(judge_full,grain,dates,criterion,target,height=155),width='stretch',config=dict(displayModeBar=False))
   title('Performance by AI Function',help='EP-V03')
   st.dataframe(performance_table(u,judge_full),height=142,width='stretch',hide_index=True,row_height=32)
-  st.caption('Internal Beta Evaluation Targets: Accuracy 80%, Quality 80%, Safety 98%. Rates are question-weighted within the selected period; source confirmation is pending.')
-  a,b,c=st.columns([2,2,5]);a.button('Investigate failures',width='stretch',on_click=lambda:st.session_state.update(rv_ops_view=FAILURE_VIEW));b.button('Compare periods',width='stretch',on_click=open_view,args=(ui,'comparison',dict(dates=dates,version=st.session_state.rv_version,agent=st.session_state.get('rv_agent','All'),topic=st.session_state.get('rv_topic','All'),criterion=st.session_state.get('rv_dimension','All'))));c.caption('Manual Quality Checks: KIV until Post-Ops requirements. LLM Judge is the AI-based response checker.')
+  st.caption(f'Internal Evaluation Targets: Accuracy {targets["Accuracy"]:.0%}, Quality {targets["Quality"]:.0%}, Safety {targets["Safety"]:.0%}. Rates are question-weighted within the selected period; source confirmation is pending.')
+  a,b,c=st.columns([2,2,5]);a.button('Investigate failures',width='stretch',on_click=lambda:st.session_state.update(rv_ops_view=FAILURE_VIEW));b.button('Compare periods',width='stretch',on_click=open_view,args=(ui,'comparison',dict(dates=dates,version=st.session_state.rv_version,agent=st.session_state.get('rv_agent','All'),topic=st.session_state.get('rv_topic','All'),criterion=st.session_state.get('rv_dimension','All'))));c.caption('LLM Judge checks responses automatically. Open Human Review to compare paired decisions.')
  else:
   reason=st.session_state.get('rv_reason','All');layer=st.session_state.get('rv_finding_source','LLM Judge');links=m.reasons(e,layer)
   if layer=='LLM Judge':
@@ -252,10 +230,10 @@ def operations(ui,tables,legacy):
    reason_chart=ui.bars(links.head(6),'reason','Questions',ui.COLOURS[2])
    reason_chart.update_yaxes(ticktext=[aliases.get(str(v),str(v)) for v in links.head(6).sort_values('Questions').reason])
    reason_chart.update_xaxes(dtick=1,tickformat=',d')
-   ui.chart('Reasons for Failed Responses',reason_chart,height=120,key='review_failreasons',target='rv_reason',help_id='FI-V01')
+   ui.chart('Reasons for Failed Responses',reason_chart,height=120,key='review_failreasons',target='rv_reason',help_id='FI-V01',plot_margin=dict(l=8,r=35,t=1,b=17))
   with b:
    topic_chart=ui.bars(ui.counts(scoped,'topic','Questions'),'topic','Questions');topic_chart.update_xaxes(dtick=1,tickformat=',d')
-   ui.chart('Topics Affected',topic_chart,height=120,key='review_failtopics',target='rv_topic',help_id='FI-V02')
+   ui.chart('Topics Affected',topic_chart,height=120,key='review_failtopics',target='rv_topic',help_id='FI-V02',plot_margin=dict(l=8,r=35,t=1,b=17))
   a,b=st.columns(2)
   with a:
    function_chart=ui.bars(ui.counts(scoped,'agent','Questions'),'agent','Questions');function_chart.update_xaxes(dtick=1,tickformat=',d')
@@ -265,7 +243,7 @@ def operations(ui,tables,legacy):
     title('Failure Rate by Evaluation Measure',help='FI-V04')
     dimensions=r.failure_dimensions(judge_assessed,judge_failed)
     st.dataframe(dimensions,height=145,width='stretch',hide_index=True)
-  cases(ui,scoped,e.loc[e.unit_id.isin(ids)],height=160,row_height=25)
+  cases(ui,scoped,e.loc[e.unit_id.isin(ids)],height=122,row_height=25)
 
  remember()
 
@@ -311,7 +289,7 @@ def detail(ui,payload):
    failed_ids=set(failed_cases.unit_id)
    cases(ui,au.loc[au.unit_id.isin(failed_ids)],ae,height=400,parent=data)
  elif kind=='logchecks':
-  st.caption('Separate synthetic conversation-log source. These are not the Beta evaluation records. Its dates and counts are independent; no case-level join is implied.')
+  st.caption('Separate synthetic conversation-log source. These are not the evaluation records. Its dates and counts are independent; no case-level join is implied.')
   timestamps=pd.to_datetime(data.timestamp,utc=True);bounds=(timestamps.min().date(),timestamps.max().date())
   a,b=st.columns(2)
   with a:dates=st.date_input('Log reporting dates (source UTC)',value=st.session_state.get('review_log_dates',bounds),min_value=bounds[0],max_value=bounds[1],key='log_check_dates',help=control('Dates'))
@@ -348,7 +326,7 @@ def detail(ui,payload):
   with st.container(height=590,border=True):
    st.markdown('#### Parent Question');st.write(data['Parent Question']);st.markdown('#### AI Response');st.write(data['AI Response'])
    for key,value in data.items():
-    if key not in ['Parent Question','AI Response','_parent_data','_parent_compare']:
+    if key not in ['criteria_version','phase','beta_round','record_origin','rules','handling','grounding','judge_issue','human_issue','source_issue','Parent Question','AI Response','_parent_data','_parent_compare']:
      label={'criteria_version':'Assessment rule version','raw_outcome':'Original outcome label','gap_eligible':'Gap classification supported by source','cause_tags':'Original issue tags','record_origin':'Example source','eligible':'Eligible for assessment','environment':'Example environment','beta_round':'Test round','phase':'Test stage','outcome_source':'Outcome label source'}.get(key,key)
      st.write(f'**{label}:** {value}')
  elif kind=='ga':
@@ -363,11 +341,11 @@ def detail(ui,payload):
    if len(base):st.session_state.rv_dates=m.default_bounds(base);st.session_state.rv_date_epoch=st.session_state.get('rv_date_epoch',0)+1
    st.session_state.rv_agent='All';st.session_state.rv_topic='All';st.session_state.rv_outcome='All';st.session_state.rv_reason='All'
   a,b=st.columns(2)
-  with a:select('Example dataset',r.VERSIONS,'rv_version',format_func=lambda v:'Beta 2 framework examples' if v==r.DEFAULT_VERSION else 'Longer synthetic trend examples',on_change=source_changed)
+  with a:select('Example dataset',r.VERSIONS,'rv_version',format_func=lambda v:'Short reporting period' if v==r.DEFAULT_VERSION else 'Longer synthetic trend examples',on_change=source_changed)
   units,_=r.data()
-  with b:select('Test / service stage',['All',*sorted(units.loc[units.criteria_version.eq(st.session_state.get('rv_version',r.DEFAULT_VERSION))].phase.unique())],'rv_phase',on_change=source_changed)
+  with b:select('Service stage',['All',*sorted(units.loc[units.criteria_version.eq(st.session_state.get('rv_version',r.DEFAULT_VERSION))].phase.unique())],'rv_phase',on_change=source_changed)
   remember()
-  st.caption('Provisional meeting targets — pending confirmation; not industry benchmarks. Manual quality checks remain KIV pending Post-Ops.')
+  st.caption('Internal evaluation targets — pending confirmation; not industry benchmarks. Human Review covers selected questions only.')
   cols=st.columns(3);targets=st.session_state.get('review_targets',r.TARGETS).copy()
   for col,criterion in zip(cols,m.CRITERIA):
    with col:targets[criterion]=st.number_input(criterion+' target (%) · provisional',min_value=0.,max_value=100.,value=float(targets[criterion]*100),step=1.,key='target_'+criterion,help=control('Target'))/100
