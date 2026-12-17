@@ -13,6 +13,25 @@ BOTH, PASSED = 'Both Flagged', 'Both Passed'
 EMPTY = 'No linked category'
 KEY = ['unit_id','criterion']
 SCORES = ['Pass','Fail']
+ALL_FINDINGS, OVERLAP, JUDGE_ONLY, HUMAN_ONLY = FINDING_SOURCES = (
+    'All Findings', 'Both Judge and Human', 'Judge Findings Only', 'Human Findings Only'
+)
+
+
+def source_groups(frame):
+    # Independent source evidence on one question. No overall rating required.
+    judge=frame.grounding.eq('Fail')
+    human=frame.source_issue.fillna('').str.strip().ne('')
+    group=pd.Series('',index=frame.index,dtype='str')
+    group.loc[judge & human]=OVERLAP
+    group.loc[judge & ~human]=JUDGE_ONLY
+    group.loc[~judge & human]=HUMAN_ONLY
+    return group
+
+
+def source_rate(failures,checks):
+    return f'{failures/checks:.2%}' if checks else '—'
+
 
 
 def pct(n,d):
@@ -182,8 +201,8 @@ def topic_table(u,gap,key):
         if gap:
             checked=int(g.grounding.isin(SCORES).sum())
             failed=int(g.grounding.eq('Fail').sum())
-            row.update({'Checked':checked,'Coverage':pct(checked,len(g)),
-                        'Failed / checked':f'{failed} / {checked} · {pct(failed,checked)}'+(' *' if 0<checked<20 else ''),
+            row.update({'Cited Answers Checked':checked,'Source Support Failures':failed,
+                        'Source Support Failure Rate':source_rate(failed,checked),
                         'Human':int(g.source_issue.ne('').sum()),'Investigate':int(g.investigate.sum())})
         else:
             recorded=int(g.handling.isin(['Allow','Conditional']).sum())
@@ -192,15 +211,17 @@ def topic_table(u,gap,key):
         rows.append(row)
     frame=pd.DataFrame(rows).sort_values('Questions',ascending=False)
     heading('Knowledge and Source Issues by Topic' if gap else 'Question Handling by Topic')
-    note('Failed / checked uses valid grounding checks only. * Fewer than 20 checks.' if gap else
+    note('Select a topic to filter both charts and cases. Read rates with few checks cautiously.' if gap else
                'Rate = Conditional / (Allow + Conditional). * Fewer than 20 decisions.')
     selected,_=grid(frame,'topic'+key,236,{'Topic':'Select a topic to narrow the cases below. Unclassified stays in totals.',
         'Questions':REVIEW_HELP['Total Questions'],'Allow':'Recorded unrestricted response.',
         'Conditional':REVIEW_HELP['Conditional Responses'],'Rate':'Conditional / all recorded decisions.',
-        'Checked':REVIEW_HELP['Valid Grounding Checks'],'Coverage':'Checked / all selected questions for the topic.',
-        'Failed / checked':REVIEW_HELP['Grounding Failures'],'Human':REVIEW_HELP['Final Human Source Findings'],
+        **{c:REVIEW_HELP[c] for c in ('Cited Answers Checked','Source Support Failures','Source Support Failure Rate')},
+        'Human':REVIEW_HELP['Final Human Source Findings'],
         'Investigate':REVIEW_HELP['Questions to Investigate']},['Human','Investigate'] if gap else ['Conditional'],
-        widths={'Topic':214,'Questions':85,'Conditional':100,'Failed / checked':155})
+        widths=({'Topic':198,'Questions':82,'Cited Answers Checked':153,'Source Support Failures':165,
+                 'Source Support Failure Rate':185,'Human':62,'Investigate':86} if gap else
+                {'Topic':214,'Questions':85,'Conditional':100}))
     unknown=u.topic.eq('Unclassified')
     if gap:
         note(f'Topics assigned · {pct(len(u)-unknown.sum(),len(u))}  |  Unclassified · {unknown.sum()} / {len(u)} questions, {(unknown & u.investigate).sum()} / {u.investigate.sum()} to investigate')
@@ -209,14 +230,14 @@ def topic_table(u,gap,key):
     return selected
 
 
-def findings(data,fields,key,height):
+def findings(data,fields,key,height,label_width=32):
     counts=[]
     for name,colour,col in fields:
         result=data.loc[data[col].ne(''),['unit_id',col]].assign(label=lambda x:x[col].str.split('; ')).explode('label')
         counts.append((name,colour,col,result.groupby('label').unit_id.nunique()))
     labels=sorted(set().union(*(set(f.index) for *_,f in counts)),key=lambda t:(-sum(f.get(t,0) for *_,f in counts),t))
     return bars([(name,colour,[(t,int(f.get(t,0)),str(int(f.get(t,0))) if f.get(t,0) else '',[col,t])
-                for t in labels]) for name,colour,col,f in counts],key,height,32)
+                for t in labels]) for name,colour,col,f in counts],key,height,label_width)
 
 
 def signals(u,e,key,gap):
@@ -225,22 +246,39 @@ def signals(u,e,key,gap):
     if gap:
         valid=u.grounding.isin(SCORES)
         failed=u.grounding.eq('Fail')
-        human_flag=u.source_issue.ne('')
-        u['investigate']=failed|human_flag
-        cards([('Valid Grounding Checks',int(valid.sum()),f'{pct(valid.sum(),len(u))} of {len(u)} questions'),
-               ('Grounding Failures',int(failed.sum()),f'{pct(failed.sum(),valid.sum())} of valid checks'),
-               ('Final Human Source Findings',int(human_flag.sum()),'Distinct questions · selected reviews'),
-               ('Questions to Investigate',int(u.investigate.sum()),f'{(failed & human_flag).sum()} in both groups · counted once')])
-        left,right=st.columns([.6,.4])
+        u['Finding Source']=source_groups(u)
+        u['investigate']=u['Finding Source'].ne('')
+        overlap=int(u['Finding Source'].eq(OVERLAP).sum())
+        cards([('Cited Answer Checks',int(valid.sum()),'Pass or Fail on answers with reference links'),
+               ('Source Support Failures',int(failed.sum()),f'Source Support Failure Rate · {source_rate(failed.sum(),valid.sum())}'),
+               ('Final Human Source Findings',int(u.source_issue.ne('').sum()),'Distinct questions · selected reviews'),
+               ('Questions to Investigate',int(u.investigate.sum()),f'{overlap} in both groups · counted once')])
+        left,right=st.columns([.695,.305])
         with left,st.container(key='visual_review_sources'):
             topic=topic_table(u,True,key)
+        if topic:
+            focus.append(topic)
+            u=u.loc[u.topic.eq(topic)]
+        u=u.loc[u.investigate].copy()
+        u['Issue / source']=[' / '.join(label for label in (
+            'Judge: '+j if j else '', 'Human: '+h if h else '') if label)
+            for j,h in zip(u.support_issue,u.source_issue)]
+        # Both charts always describe the topic population before evidence filters.
+        chart_key=key+token(topic)
         with right,st.container(key='visual_review_gaps'):
+            heading('LLM Judge Findings on Cited Answers')
+            note('Failed checks only · one reason per question')
+            judge_pick=findings(u,[('LLM Judge',TEAL,'support_issue')],'support'+chart_key,80,39)
             heading('Source and Content Issues from Final Human Review')
-            note('Concerns may overlap. Check retrieval and content before confirming a gap.')
-            point=findings(u,[('Final human findings',ORANGE,'source_issue')],'source'+key,254)
-        u['Issue / source']=u.source_issue.where(human_flag,'').map(lambda t:'Final review · '+t if t else '')
-        u.loc[failed,'Issue / source']='Grounding failed  '+u.loc[failed,'Issue / source']
-        highlight=u.investigate
+            note('Selected reviews · candidate labels may overlap')
+            human_pick=findings(u,[('Final human findings',ORANGE,'source_issue')],'source'+chart_key,125)
+        for selection in (judge_pick,human_pick):
+            if selection:
+                field,label=selection
+                u=u.loc[u[field].str.split('; ').map(lambda parts:label in parts).astype(bool)]
+                focus.append(label)
+        evidence(u,e,key,focus,False,True)
+        return
     else:
         conditional=u.handling.eq('Conditional')
         known=u.handling.isin(['Allow','Conditional'])
@@ -292,8 +330,15 @@ def detail(record,events):
     st.write(record.ai_response)
     heading('Handling and sources','A restriction may be correct. Grounding checks answer support. A failed check does not establish a content gap.')
     st.write('Handling: '+record.handling+'  ·  Rules: '+(', '.join(record.rules) or 'None recorded')+'  ·  Grounding: '+record.grounding)
-    for col,name in [('judge_issue','Judge finding'),('human_issue','Final human finding'),('source_issue','Source concern')]:
-        if record[col]:st.write(name+' · '+record[col])
+    if 'Finding Source' not in record:
+        for col,name in [('judge_issue','Judge finding'),('human_issue','Final human finding'),('source_issue','Source concern')]:
+            if record[col]:st.write(name+' · '+record[col])
+    if 'Finding Source' in record:
+        heading('Source findings for this question',REVIEW_HELP['Finding Source'])
+        st.write(record['Finding Source'])
+        st.write('Reference · '+(record.citation or 'None recorded'))
+        st.write('Judge source support · '+(record.support_issue or record.grounding))
+        st.write('Final human source finding · '+(record.source_issue or 'None recorded'))
     heading('Assessment evidence','LLM Judge is the automated check. Human is an initial mark. Lead is the final assessment. A blank reason is not evidence of agreement.')
     display=events.loc[events.unit_id.eq(record.unit_id),['criterion','source','result','reason','comment']].copy()
     display.columns=['Measure','Reviewer','Result','Recorded category','Review comment']
@@ -309,7 +354,17 @@ def reset_focus():
 
 def evidence(data,e,key,focus,hr,gap=False):
     with st.container(key='visual_review_evidence'):
-        a,b,c,d=st.columns([5.4,1.45,1,1.15],vertical_alignment='center')
+        if gap:
+            a,selector,b,c,d=st.columns([4.0,2.15,1.4,1,1.15],vertical_alignment='center')
+            with selector:
+                heading('Finding Source')
+                source=st.selectbox('Finding Source',FINDING_SOURCES,label_visibility='collapsed',
+                                    key='kg_finding_source_'+str(st.session_state.get('report_epoch',0))+
+                                        '_'+str(st.session_state.get('review_focus',0)))
+            if source!=ALL_FINDINGS:
+                data=data.loc[data['Finding Source'].eq(source)]
+        else:
+            a,b,c,d=st.columns([5.4,1.45,1,1.15],vertical_alignment='center')
         with b:
             query=st.text_input('Find case ID',placeholder='Find case ID',label_visibility='collapsed',
                                 key='find'+key,help='Search within the cases currently shown. Reset clears chart and table selections.').strip()
@@ -319,21 +374,28 @@ def evidence(data,e,key,focus,hr,gap=False):
             heading(('Review Evidence' if hr else 'Questions and Responses')+' · '+count,
                     'Select a row and choose View case for the complete example and assessment evidence. Reset focus clears chart and matrix selections. '+
                     ('One row per paired question and measure.' if hr else 'One row per question. The default list contains questions to investigate.' if gap else 'The default list includes restrictions, rule triggers and review findings. Select a topic for all its questions.'))
-            note(' › '.join(dict.fromkeys(focus)) if focus else 'Select a chart or matrix to focus this list. Select a row to read the full example.')
-        d.button('Reset focus',on_click=reset_focus,width='stretch',help='Keep the top filters and clear the evidence search and chart selections.')
+            if gap:
+                note('No matching cases. Reset focus or change the page filters.' if data.empty else
+                     (' › '.join(focus) if focus else 'Filter by source, then select a row and choose View case.'))
+            else:
+                note(' › '.join(dict.fromkeys(focus)) if focus else 'Select a chart or matrix to focus this list. Select a row to read the full example.')
+        d.button('Reset focus',on_click=reset_focus,width='stretch',help='Keep page filters and clear all case, chart and matrix selections.')
         columns=['unit_id']+(['criterion','Outcome'] if hr else ['topic','grounding' if gap else 'Rule'])+['question','ai_response']
         columns+=['Linked issue','comment'] if hr else ['Issue / source']+([] if gap else ['handling'])
+        if gap:columns.insert(2,'Finding Source')
         show=data[columns].rename(columns={'unit_id':'Case ID','criterion':'Measure','comment':'Final comment','topic':'Topic',
-            'grounding':'Grounding','question':'Question','ai_response':'AI response','handling':'Handling'})
+            'grounding':'Source check','question':'Question','ai_response':'AI response','handling':'Handling'})
         for col in ['Question','AI response']:
             show[col]=show[col].str.split(' · ',n=1).str[-1]
         tips={'Case ID':'Unique question and response identifier.','Outcome':REVIEW_HELP['Paired Assessments'],
               'Measure':REVIEW_HELP['Where Did the Judge and Reviewers Disagree?'],'Linked issue':REVIEW_HELP['Recorded Issue Categories by Assessment Outcome'],
-              'Grounding':REVIEW_HELP['Valid Grounding Checks'],'Handling':REVIEW_HELP['Conditional Responses'],
+              'Source check':REVIEW_HELP['Cited Answer Checks'],'Finding Source':REVIEW_HELP['Finding Source'],'Handling':REVIEW_HELP['Conditional Responses'],
               'Rule':REVIEW_HELP['Recorded Guardrail Rules'],'Issue / source':'Independent recorded concerns. Missing reviews are unknown.'}
         sizes={'Case ID':145,'Question':245,'AI response':255,'Measure':90,'Outcome':172,'Grounding':105,'Handling':104}
+        if gap:
+            sizes.update({'Topic':174,'Finding Source':171,'Source check':106,'Question':202,'AI response':142})
         ev=st.dataframe(show,hide_index=True,height=108,row_height=23,width='stretch',on_select='rerun',
-            selection_mode='single-row',key='evidence'+key+token(focus,query),
+            selection_mode='single-row',key='evidence'+key+token(focus,query,source if gap else None),
             column_config={col:st.column_config.Column(width=sizes.get(col),help=tips.get(col,col)) for col in show})
         row=ev.selection.rows[0] if ev.selection.rows else len(data)
         if c.button('View case',width='stretch',disabled=row>=len(data),help='Read the full question, response, ratings and comments.'):
@@ -345,7 +407,11 @@ def render(view,u,e):
     if u.empty:
         st.info('No questions in this selection. Adjust the reporting dates or clear filters.')
         return
-    key=token(view,tuple(u.unit_id),st.session_state.get('rv_dimension'),st.session_state.get('rv_rule'),
+    # Streamlit discards widgets from the previous tab after the first render.
+    # Only include active controls so the very first selection stays attached.
+    key=token(view,tuple(u.unit_id),
+              st.session_state.get('rv_dimension') if view=='Human Review' else None,
+              st.session_state.get('rv_rule') if view=='Guardrail Analysis' else None,
               st.session_state.get('report_epoch'),st.session_state.get('review_focus'))
     if view=='Human Review':human(u,e,key)
     else:signals(u,e,key,view=='Knowledge Gap Analysis')

@@ -231,12 +231,16 @@ REVIEW_DEFS = {
   'Guardrail Issues by Review Source': 'Count distinct questions per recorded issue and source. Automated findings and final human findings are independent and have different coverage. Do not subtract the bars to infer missed issues. Select a bar to inspect that source.',
  }),
  'KG': ('Knowledge Gap Analysis', 7, {
-  'Valid Grounding Checks': 'Questions with an explicit Pass or Fail on whether the answer is supported by the retrieved material. Coverage = checked / all selected questions. Unchecked answers have no result.',
-  'Grounding Failures': 'Questions with a failed grounding check / questions with a valid check. Verify the cited material, retrieved passages and answer before attributing a cause.',
-  'Final Human Source Findings': 'Distinct questions with a source or content concern in final review. This includes citation quality and age suitability. Reviews cover selected questions only.',
-  'Questions to Investigate': 'Questions with a grounding failure, a final human source concern, or both. Count overlap once. Check whether the content exists, was retrieved, and supports the response before deciding whether a knowledge gap exists.',
-  'Knowledge and Source Issues by Topic': 'Coverage = checked / all questions in each topic. Failure rate = failed / checked. An asterisk marks fewer than 20 checks. Investigate counts the union of failed checks and final source findings. Select a row for supporting questions.',
-  'Source and Content Issues from Final Human Review': 'Count distinct questions per recorded concern. Check the link or citation first. For retrieval, inspect what was returned. For content coverage, verify what was available for the relevant age and topic. A concern alone does not establish missing knowledge.',
+  'Cited Answer Checks': 'Faithfulness & Grounding applies to informational answers with reference links. Count each question with a Pass or Fail once. NA means not applicable or skipped. Missing means no result was recorded. Neither enters the failure rate.',
+  'Source Support Failures': 'Count questions with a failed Faithfulness & Grounding check, even when overall Accuracy passed. Source Support Failure Rate divides these questions by Cited Answer Checks. Without valid checks the rate is unavailable.',
+  'Final Human Source Findings': 'Distinct questions with a recorded source or content concern in final human review. The labels are candidates and may overlap. Only selected questions receive human review.',
+  'Questions to Investigate': 'Count each question once if the Judge flagged source support, final human review raised a source concern, or both. Both findings can refer to different problems. A concern alone does not establish a knowledge gap.',
+  'Knowledge and Source Issues by Topic': 'Source Support Failure Rate = failed checks / Cited Answers Checked in each topic. Read small samples with care. Human counts distinct questions with final human source findings. Investigate counts the union. Select a topic to focus both charts and the evidence.',
+  'Source and Content Issues from Final Human Review': 'Distinct questions by candidate issue in selected final reviews. One question can have multiple labels. Check age suitability, citations and retrieval history separately. Do not infer missed findings from the difference between the two charts.',
+  'LLM Judge Findings on Cited Answers': 'Each failed check is counted once under its recorded reason. A claim may lack support, conflict with the cited text, or be unverifiable because the knowledge base (KB) could not match any cited source. Confirm the source version before deciding on a content change.',
+  'Finding Source': 'Filters only the case list. All Findings includes either source. Both Judge and Human means the same question has a failed source support check and a final human source concern. The reasons can differ. Judge Findings Only can include unreviewed answers. Human Findings Only can include answers with no applicable check. Use paired assessments in Human Review to assess disagreements.',
+  'Source Support Failure Rate': 'Divide Source Support Failures by Cited Answer Checks. A dash means no Pass or Fail results were available. The total uses all valid checks in the selection.',
+  'Cited Answers Checked': 'Count the questions with a valid Pass or Fail on Faithfulness & Grounding in this topic. The type of answer and presence of references determine applicability.',
  }),
  'HR': ('Human Review', 4, {
   'Human Review Rate': 'Share of eligible questions with at least one valid initial or final human mark in the selected measures. An early mark counts for coverage only. Only a final Lead assessment can be paired with the LLM Judge.',
@@ -256,14 +260,17 @@ for prefix,(view,page,definitions) in REVIEW_DEFS.items():
   add(f'{prefix}-{i:02}',page,label,view,definition,
       'Assessments' if prefix=='HR' and i not in (1,6) else 'Questions and assessments' if prefix=='HR' and i==6 else 'Questions',
       'Selected eligible questions','Illustrative records only',
-      'unit_id, criterion, source, result, reason, evaluation_date, revision' if prefix=='HR' else 'unit_id, topic, handling, rules, judge_issue, human_issue' if prefix=='GR' else 'unit_id, topic, grounding, source_issue')
-  if label in ('Human Review Rate','Paired Assessments','Judge Pass / Human Fail','Judge Fail / Human Pass','Grounding Failures','Valid Grounding Checks','Conditional Responses'):
+      'unit_id, criterion, source, result, reason, evaluation_date, revision' if prefix=='HR' else 'unit_id, topic, handling, rules, judge_issue, human_issue' if prefix=='GR' else 'unit_id, topic, citation, grounding, support_issue, source_issue')
+  if label in ('Human Review Rate','Paired Assessments','Judge Pass / Human Fail','Judge Fail / Human Pass','Source Support Failure Rate','Conditional Responses'):
    num,den={
     'Human Review Rate':('Questions with any valid human mark','All eligible questions'),
     'Paired Assessments':('Valid pairs','Valid Judge assessments'),
-    'Grounding Failures':('Failed grounding checks','Valid checks'),
-    'Valid Grounding Checks':('Checked questions','Selected questions'),
+    'Source Support Failure Rate':('Source Support Failures','Cited Answer Checks'),
     'Conditional Responses':('Conditional responses','Allow + Conditional')
    }.get(label,(label,'All paired assessments'))
    ROWS[-1].update(Numerator=num,Denominator=den)
+  if prefix=='KG':
+   ROWS[-1]['Applied filters']='Date, topic and AI function. Finding Source filters only the case list.'
+   if label=='Source Support Failure Rate':ROWS[-1]['Unit']='Percentage'
+   if label=='Finding Source':ROWS[-1]['Unit']='Question-level filter'
   ROWS[-1]['Navigation path']=f'Main Dashboard > {PAGES[page]} > {view} > {label}'

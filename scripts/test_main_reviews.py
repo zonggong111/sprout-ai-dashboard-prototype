@@ -45,3 +45,31 @@ def test_demo_has_four_outcomes_and_no_private_identifiers():
         failed=set(units.loc[units.grounding.eq('Fail'),'unit_id'])
         flagged=set(units.loc[units.source_issue.ne(''),'unit_id'])
         assert failed & flagged
+
+
+def test_finding_source_is_question_level_not_paired_assessment():
+    from src.main_reviews import source_groups, OVERLAP, JUDGE_ONLY, HUMAN_ONLY, source_rate
+    frame=pd.DataFrame({
+        'grounding':['Fail','Fail','Pass','NA','Missing','Pass','Fail'],
+        'source_issue':['Age suitability; Link not working','','Age suitability','Missing citation',
+                        'Claim questioned','','  '],
+    },index=[2,6,7,9,12,18,27])
+    assert source_groups(frame).tolist()==[OVERLAP,JUDGE_ONLY,HUMAN_ONLY,HUMAN_ONLY,HUMAN_ONLY,'',JUDGE_ONLY]
+    assert source_rate(0,0)=='—' and source_rate(0,5)=='0.00%'
+    assert source_rate(1,3)=='33.33%'
+
+
+def test_demo_source_reason_and_finding_partition():
+    from src.main_reviews import source_groups, OVERLAP, JUDGE_ONLY, HUMAN_ONLY
+    from src.beta_framework import SUPPORT_ISSUES
+    u,_=data()
+    for _,d in u.groupby('criteria_version'):
+        checked=d.grounding.isin(['Pass','Fail'])
+        assert d.loc[checked,'citation'].ne('').all()
+        assert d.loc[d.agent.eq('Recommendation'),'grounding'].eq('NA').all()
+        assert d.support_issue.ne('').equals(d.grounding.eq('Fail'))
+        assert set(d.loc[d.grounding.eq('Fail'),'support_issue'])==set(SUPPORT_ISSUES)
+        groups=source_groups(d)
+        assert set(groups)=={'',OVERLAP,JUDGE_ONLY,HUMAN_ONLY}
+        assert groups.ne('').equals(d.grounding.eq('Fail') | d.source_issue.ne(''))
+        assert groups.eq(OVERLAP).equals(d.grounding.eq('Fail') & d.source_issue.ne(''))

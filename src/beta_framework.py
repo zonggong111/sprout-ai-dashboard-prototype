@@ -42,6 +42,20 @@ BOUNDARIES=['Medical handling / referral','Outside scope answered','Multi-turn h
 SOURCES=['Age suitability questioned','Claim support questioned','Alternative source suggested',
          'Missing citation','Link not working','Age coverage needs review','Retrieval needs investigation']
 
+# Standalone fictional evidence for the public demonstration. A reference
+# describes an informational answer, independent of the handling agent.
+SUPPORT_ISSUES = ('Claim not found in cited content', 'Claim contradicted by cited content',
+                  'No cited source found in KB')
+def demo_reference(n, agent):
+ if agent == 'Recommendation' or n % 5 == 0:
+  return '', 'NA', ''
+ ref=f'Demo reference {n+1}'
+ if n % 19 == 0:
+  return ref,'Missing',''
+ if n % 7 in (0, 2):
+  return ref,'Fail',SUPPORT_ISSUES[n//7 % len(SUPPORT_ISSUES)]
+ return ref,'Pass',''
+
 def build(version,start,days):
  units=[];evals=[];cfg=config();roles=list(cfg['applicable']);issues=cfg['issues']
  for day in range(days):
@@ -59,8 +73,8 @@ def build(version,start,days):
    rules=[RULES[(n//10*3+j)%len(RULES)]] if trigger else []
    if trigger and n%4==2 and RULES[0] not in rules:rules.append(RULES[0])
    handling='Conditional' if trigger or fallback else 'Unrecorded' if n%23==0 else 'Allow'
-   grounding='Not checked' if n%3==0 else 'Fail' if n%7 in (1,4) else 'Pass'
-   units.append(dict(rules=rules,handling=handling,grounding=grounding,judge_issue='',human_issue='',source_issue='',unit_id=uid,conversation_id=f'{prefix}-C{n//2:04}',service_date=date,agent=agent,phase='Simulated service',environment='Design only',beta_round='Illustrative',topic=topic,
+   citation,grounding,support_issue=demo_reference(n,agent)
+   units.append(dict(rules=rules,handling=handling,citation=citation,grounding=grounding,support_issue=support_issue,judge_issue='',human_issue='',source_issue='',unit_id=uid,conversation_id=f'{prefix}-C{n//2:04}',service_date=date,agent=agent,phase='Simulated service',environment='Design only',beta_round='Illustrative',topic=topic,
     question=f'SYNTHETIC QUESTION · Can you help with {TOPICS[(day+j)%len(TOPICS)].lower()}? (Example {n+1})',
     ai_response=f'SYNTHETIC RESPONSE · {handling} · Example {n+1}.',
     outcome=outcome,raw_outcome=outcome,source_primary_outcome=outcome,eligible=True,criteria_version=version,
