@@ -1,4 +1,4 @@
-"""Parent Portal & iSprout AI: six-section prototype refined on 4 December."""
+"""Parent Portal & iSprout AI: six-section prototype with cited-answer review and finding-source filters."""
 
 from __future__ import annotations
 
